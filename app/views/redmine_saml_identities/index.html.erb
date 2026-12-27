@@ -1,0 +1,23 @@
+<%= title l(:label_saml_identities) %>
+
+<% if @identities.any? %>
+  <table class="list">
+    <thead>
+      <tr><th><%= l(:label_user) %></th><th><%= l(:field_idp_entity_id) %></th><th><%= l(:field_saml_identifier) %></th><th><%= l(:field_created_on) %></th><th></th></tr>
+    </thead>
+    <tbody>
+      <% @identities.each do |identity| %>
+        <tr id="redmine-saml-identity-<%= identity.id %>">
+          <td><%= link_to_user identity.user %></td>
+          <td><%= identity.idp_entity_id %></td>
+          <td><%= identity.identifier %></td>
+          <td><%= format_time identity.created_at %></td>
+          <td class="buttons"><%= delete_link saml_identity_path(identity) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <span class="pagination"><%= pagination_links_full @identity_pages, @identity_count %></span>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>

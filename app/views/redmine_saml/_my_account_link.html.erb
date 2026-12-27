@@ -1,0 +1,3 @@
+<% if RedmineSaml::Config.current.enabled? %>
+  <%= link_to l(:label_saml_account), saml_account_path, :id => 'redmine-saml-account-link' %>
+<% end %>

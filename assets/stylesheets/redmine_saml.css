@@ -1,0 +1,7 @@
+#redmine-saml-login { text-align: center; margin: 1em auto; }
+#redmine-saml-login a.redmine-saml-button {
+  display: inline-block;
+  padding: 0.5em 1.5em;
+  border: 1px solid #9ea7b8;
+  border-radius: 3px;
+}

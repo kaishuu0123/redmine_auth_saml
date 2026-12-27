@@ -1,0 +1,31 @@
+<div class="contextual">
+  <%= link_to l(:label_my_account), my_account_path %>
+</div>
+
+<%= title l(:label_saml_account) %>
+
+<% if @identities.any? %>
+  <table class="list">
+    <thead>
+      <tr><th><%= l(:field_idp_entity_id) %></th><th><%= l(:field_saml_identifier) %></th><th><%= l(:field_created_on) %></th><th></th></tr>
+    </thead>
+    <tbody>
+      <% @identities.each do |identity| %>
+        <tr>
+          <td><%= identity.idp_entity_id %></td>
+          <td><%= identity.identifier %></td>
+          <td><%= format_time identity.created_at %></td>
+          <td class="buttons"><%= delete_link saml_account_identity_path(identity) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>
+
+<% if @config.enabled? && @identities.none? {|i| i.idp_entity_id == @config[:idp_entity_id]} %>
+  <%= form_tag(saml_link_path, :method => :post) do %>
+    <p><%= submit_tag l(:button_saml_link) %></p>
+  <% end %>
+<% end %>

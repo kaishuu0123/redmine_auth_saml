@@ -50,6 +50,21 @@ module RedmineSaml
       end
     end
 
+    # Certificate and private key used to sign AuthnRequests, or nil when
+    # signing is not (correctly) configured.
+    def signing_key_pair
+      cert = OpenSSL::X509::Certificate.new(self[:sp_certificate])
+      # An empty passphrase keeps OpenSSL from prompting for one
+      key = OpenSSL::PKey::RSA.new(self[:sp_private_key], '')
+      [cert, key] if cert.check_private_key(key)
+    rescue OpenSSL::OpenSSLError
+      nil
+    end
+
+    def invalid_signing_key_pair?
+      (self[:sp_certificate].present? || self[:sp_private_key].present?) && signing_key_pair.nil?
+    end
+
     # Built from the administrator's host name setting, never from the request
     # Host header.
     def base_url
@@ -72,8 +87,9 @@ module RedmineSaml
       self[:clock_drift].to_i.clamp(0, MAX_CLOCK_DRIFT)
     end
 
-    def saml_settings
+    def saml_settings(force_authn: false)
       settings = OneLogin::RubySaml::Settings.new
+      settings.force_authn = true if force_authn
       settings.sp_entity_id = sp_entity_id
       settings.assertion_consumer_service_url = acs_url
       settings.idp_entity_id = self[:idp_entity_id]
@@ -82,6 +98,12 @@ module RedmineSaml
       settings.name_identifier_format = self[:name_id_format].presence
       settings.security[:want_assertions_signed] = true
       settings.security[:strict_audience_validation] = true
+      if (pair = signing_key_pair)
+        settings.certificate, settings.private_key = pair.map(&:to_pem)
+        settings.security[:authn_requests_signed] = true
+        settings.security[:signature_method] = XMLSecurity::Document::RSA_SHA256
+        settings.security[:digest_method] = XMLSecurity::Document::SHA256
+      end
       settings
     end
   end

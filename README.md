@@ -52,6 +52,32 @@ bundle exec rails redmine:plugins:migrate NAME=redmine_saml VERSION=0 RAILS_ENV=
 | 初回ログイン時にユーザーを作成 | 初期値は無効 |
 | SHA-1 署名を許可 | 初期値は無効 |
 
+## 重要な操作の前の再認証 (sudo モード)
+
+Redmine は、API キーの表示やユーザーの管理などの前にパスワードの再入力を求めます (`sudo_mode`、既定で有効)。
+SAML で作られたアカウントの利用者はパスワードを知らないため、SAML でログインした利用者には、次のどちらかで対応します。
+
+* **IdP で再認証する (既定)**: パスワード欄の上に「IdPで再認証」ボタンを出します。IdP には `ForceAuthn` を指定して
+  再ログインを求め、戻ったときに 署名されたアサーションの `AuthnInstant` を確認します。指定を無視する IdP では再認証に失敗します。
+  **Keycloak は `AuthnInstant` に応答を作った時刻を入れるため、この確認だけでは再認証の省略を見抜けません**
+  (ブラウザでリクエストから `ForceAuthn` を外すと、パスワードなしで通ります)。下の「AuthnRequest への署名」を
+  設定し、IdP で署名を必須にしてください。
+  入力中の内容は引き継がれないため、戻ったあとに操作し直してください。パスワードを持つ利用者は、従来どおりパスワードでも確認できます。
+* **再確認を省く (設定「SSOの利用者は再確認を省く」、既定は無効)**: `ForceAuthn` による再認証に対応していない IdP 向けです。
+  SAML でログインした利用者には再確認を求めません。その分、ログインしたままの端末を他人が操作した場合の歯止めがなくなります。
+  パスワードでログインした利用者には、これまでどおり求めます。
+
+### AuthnRequest への署名
+
+任意の設定です。SP の証明書と秘密鍵を設定すると AuthnRequest に署名します (RSA-SHA256)。IdP が署名を必須にすれば、
+利用者はリクエストを書き換えられません。Keycloak で再認証を使う場合は設定してください。鍵は次のように作れます。
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=redmine-saml" -keyout sp.key -out sp.crt
+```
+
+`sp.crt` と `sp.key` の中身を「SPの署名用証明書」「SPの署名用秘密鍵」に貼ります。秘密鍵はデータベースに平文で保存されます。
+
 ## アカウントの連携
 
 SAML の識別子と Redmine ユーザーの対応はデータベースに保存します。ログイン時の順序は次の通りです。
@@ -88,12 +114,11 @@ SAML の識別子と Redmine ユーザーの対応はデータベースに保存
 - パスワードの有効期限や「次回ログイン時にパスワード変更」は SAML ログインにも適用されます。
   自動作成ユーザーはランダムなパスワードを持つため、有効期限を使う場合は
   「パスワードを忘れた方」からの再設定が必要になります。
-- sudo モード (`configuration.yml` の `sudo_mode`) を使う場合、重要な操作では Redmine のパスワードが必要です。
 
 ## 対応していない機能
 
 - シングルログアウト (Redmine からログアウトしても IdP のセッションは残ります)
-- 暗号化アサーション、AuthnRequest への署名
+- 暗号化アサーション
 - IdP 起点 (IdP-initiated) のログイン。必ず Redmine のログイン画面から開始してください
 - IdP メタデータ XML の取り込み、複数 IdP の同時利用
 
@@ -165,7 +190,8 @@ SAML の識別子と Redmine ユーザーの対応はデータベースに保存
    - Name ID Format: `persistent`、Force Name ID Format: On
    - Force POST Binding: **On**
    - Sign assertions: **On** (必須)
-3. Keys タブで **Client signature required を Off** にします(このプラグインは AuthnRequest に署名しません)。
+3. Keys タブの **Client signature required** は、「AuthnRequest への署名」を設定した場合は On にして SP の証明書を
+   取り込みます(sudo モードの再認証を使うなら推奨)。署名を設定しない場合は Off にします。
 4. 「Client scopes > <Client ID>-dedicated > Add mapper」で User Property のマッパーを追加し、
    `email` / `firstName` / `lastName` を同じ SAML Attribute Name で出力します。
 5. プラグインの設定:

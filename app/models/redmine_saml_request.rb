@@ -23,10 +23,16 @@ class RedmineSamlRequest < ApplicationRecord
     where(:expires_at => ..Time.now.utc).delete_all
   end
 
-  def self.start!(request_id:, nonce:, back_url: nil, link_user: nil)
+  def self.start!(request_id:, nonce:, back_url: nil, link_user: nil, sudo_user: nil)
     purge_expired
     create!(:request_id => request_id, :nonce_digest => digest(nonce), :back_url => back_url,
-            :link_user_id => link_user&.id, :expires_at => LIFETIME.from_now)
+            :link_user_id => link_user&.id, :sudo_user_id => sudo_user&.id,
+            :expires_at => LIFETIME.from_now)
+  end
+
+  # Only meaningful before the request is consumed, which moves expires_at
+  def started_at
+    expires_at - LIFETIME
   end
 
   # Atomically marks the request as answered. Returns the one-time completion

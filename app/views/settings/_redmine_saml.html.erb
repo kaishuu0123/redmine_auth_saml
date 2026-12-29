@@ -5,6 +5,9 @@
 <% elsif config.flag?(:enabled) && !config.configured? %>
   <p class="flash warning"><%= l(:warning_saml_not_configured) %></p>
 <% end %>
+<% if config.invalid_signing_key_pair? %>
+  <p class="flash error"><%= l(:error_saml_invalid_signing_key) %></p>
+<% end %>
 
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_service_provider) %></legend>
@@ -13,6 +16,11 @@
   <p><label><%= l(:field_acs_url) %></label> <code><%= config.acs_url %></code></p>
   <p><label><%= l(:field_metadata_url) %></label> <%= link_to config.metadata_url, saml_metadata_path %>
     <em class="info"><%= l(:text_saml_urls) %></em></p>
+  <p><label for="settings_sp_certificate"><%= l(:field_sp_certificate) %></label>
+    <%= text_area_tag 'settings[sp_certificate]', config[:sp_certificate], :rows => 5, :cols => 70 %></p>
+  <p><label for="settings_sp_private_key"><%= l(:field_sp_private_key) %></label>
+    <%= text_area_tag 'settings[sp_private_key]', config[:sp_private_key], :rows => 5, :cols => 70 %>
+    <em class="info"><%= l(:text_saml_signing) %></em></p>
 </fieldset>
 
 <fieldset class="box tabular">
@@ -51,7 +59,7 @@
 
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_accounts_and_security) %></legend>
-  <% %w(link_by_email auto_create allow_sha1).each do |key| %>
+  <% %w(link_by_email auto_create sudo_skip allow_sha1).each do |key| %>
     <p><label for="settings_<%= key %>"><%= l("field_saml_#{key}") %></label>
       <%= hidden_field_tag "settings[#{key}]", '0', :id => nil %>
       <%= check_box_tag "settings[#{key}]", '1', config.flag?(key) %>

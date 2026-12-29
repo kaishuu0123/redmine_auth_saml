@@ -4,6 +4,8 @@ require 'onelogin/ruby-saml'
 
 module RedmineSaml
   def self.apply_patches
+    AccountController.prepend(Sudo::AccountPatch) unless AccountController < Sudo::AccountPatch
+    ApplicationController.prepend(Sudo::ApplicationPatch) unless ApplicationController < Sudo::ApplicationPatch
     return if User.reflect_on_association(:redmine_saml_identities)
 
     User.has_many :redmine_saml_identities, dependent: :delete_all

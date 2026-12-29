@@ -6,7 +6,7 @@ module RedmineSaml
   class ResponseValidator
     class Invalid < StandardError; end
 
-    Result = Struct.new(:request, :name_id, :name_id_format, :attributes)
+    Result = Struct.new(:request, :name_id, :name_id_format, :attributes, :authn_instant)
 
     SIGNED_CONFIRMATION = '/a:Subject/a:SubjectConfirmation'
     BEARER = 'urn:oasis:names:tc:SAML:2.0:cm:bearer'
@@ -39,7 +39,8 @@ module RedmineSaml
       attributes = response.attributes.attributes.to_h do |name, values|
         [name.to_s, Array(values).first.to_s]
       end
-      Result.new(request, response.name_id, response.name_id_format.to_s, attributes)
+      Result.new(request, response.name_id, response.name_id_format.to_s, attributes,
+                 authn_instant(response))
     rescue Invalid
       raise
     rescue StandardError => e
@@ -47,6 +48,13 @@ module RedmineSaml
     end
 
     private
+
+    # When the user authenticated at the IdP, from the signed assertion
+    def authn_instant(response)
+      statement = response.send(:xpath_first_from_signed_assertion, '/a:AuthnStatement')
+      value = statement && statement.attributes['AuthnInstant']
+      Time.iso8601(value) if value.present?
+    end
 
     # ruby-saml only checks InResponseTo, Recipient and NotOnOrAfter of the
     # SubjectConfirmationData when they are present. The Response element may

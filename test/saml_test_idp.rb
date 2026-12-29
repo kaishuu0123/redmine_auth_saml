@@ -34,7 +34,7 @@ class SamlTestIdp
       :in_response_to => request_id, :confirmation_in_response_to => request_id,
       :not_before => Time.now - 60, :not_on_or_after => Time.now + 300,
       :signature_method => XMLSecurity::Document::RSA_SHA256,
-      :digest_method => XMLSecurity::Document::SHA256
+      :digest_method => XMLSecurity::Document::SHA256, :authn_instant => Time.now
     }.merge(options)
 
     assertion = assertion_xml(o)
@@ -80,7 +80,7 @@ class SamlTestIdp
       %(</saml:SubjectConfirmation></saml:Subject>) +
       %(<saml:Conditions NotBefore="#{time o[:not_before]}" NotOnOrAfter="#{time o[:not_on_or_after]}">) +
       %(<saml:AudienceRestriction><saml:Audience>#{x o[:audience]}</saml:Audience></saml:AudienceRestriction></saml:Conditions>) +
-      %(<saml:AuthnStatement AuthnInstant="#{time Time.now}" SessionIndex="_s1"><saml:AuthnContext>) +
+      %(<saml:AuthnStatement AuthnInstant="#{time o[:authn_instant]}" SessionIndex="_s1"><saml:AuthnContext>) +
       %(<saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:Password</saml:AuthnContextClassRef>) +
       %(</saml:AuthnContext></saml:AuthnStatement>#{attributes}</saml:Assertion>)
   end

@@ -27,6 +27,13 @@ class RedmineSamlController < AccountController
   end
   require_sudo_mode :link
 
+  # Authenticates again at the IdP, instead of the password of sudo mode
+  def sudo
+    return redirect_to(signin_path) unless RedmineSaml::Sudo.session?(session)
+
+    start_saml_request(:sudo_user => User.current)
+  end
+
   def metadata
     xml = OneLogin::RubySaml::Metadata.new.generate(saml_config.saml_settings, false)
     render :body => xml, :content_type => 'application/samlmetadata+xml'
@@ -39,6 +46,7 @@ class RedmineSamlController < AccountController
     return render_404 unless saml_config.enabled?
 
     result = RedmineSaml::ResponseValidator.new(saml_config).validate(params[:SAMLResponse].to_s)
+    check_reauthentication(result) if result.request.sudo_user_id
     token = result.request.consume!(
       'name_id' => result.name_id,
       'name_id_format' => result.name_id_format,
@@ -67,7 +75,13 @@ class RedmineSamlController < AccountController
     params[:back_url] = record.back_url
     params.delete(:autologin)
 
-    record.link_user_id ? complete_link(record, resolver) : complete_login(resolver)
+    if record.sudo_user_id
+      complete_sudo(record, resolver)
+    elsif record.link_user_id
+      complete_link(record, resolver)
+    else
+      complete_login(resolver)
+    end
   rescue RedmineSaml::AccountResolver::Rejected,
          ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
     saml_failure(e.message)
@@ -85,15 +99,39 @@ class RedmineSamlController < AccountController
     render_404 unless saml_config.enabled?
   end
 
-  def start_saml_request(link_user: nil)
+  # ForceAuthn is only a request, and some IdPs ignore it. Only the time of
+  # authentication in the signed assertion proves a new login.
+  def check_reauthentication(result)
+    earliest = result.request.started_at - saml_config.clock_drift
+    return if result.authn_instant && result.authn_instant >= earliest
+
+    raise RedmineSaml::ResponseValidator::Invalid,
+          "no new authentication (AuthnInstant #{result.authn_instant.inspect})"
+  end
+
+  def complete_sudo(record, resolver)
+    unless RedmineSaml::Sudo.session?(session) && User.current.id == record.sudo_user_id
+      return saml_failure('re-authentication was started by another user')
+    end
+    unless resolver.linked_user == User.current
+      return saml_failure('another identity authenticated', :error_saml_reauth)
+    end
+
+    update_sudo_timestamp!
+    flash[:notice] = l(:notice_saml_sudo)
+    redirect_to(record.back_url.presence || home_path)
+  end
+
+  def start_saml_request(link_user: nil, sudo_user: nil)
     session[NONCE_KEY] ||= SecureRandom.hex(32)
     authn_request = OneLogin::RubySaml::Authrequest.new
-    url = authn_request.create(saml_config.saml_settings)
+    url = authn_request.create(saml_config.saml_settings(:force_authn => sudo_user.present?))
     RedmineSamlRequest.start!(
       :request_id => authn_request.request_id,
       :nonce => session[NONCE_KEY],
       :back_url => validate_back_url(params[:back_url].to_s) || nil,
-      :link_user => link_user
+      :link_user => link_user,
+      :sudo_user => sudo_user
     )
     no_store
     redirect_to url, :allow_other_host => true
@@ -133,6 +171,7 @@ class RedmineSamlController < AccountController
     return handle_inactive_user(user) unless user.active?
 
     reset_session
+    session[RedmineSaml::Sudo::PENDING] = user.id
     user.remote_ip = request.remote_ip
     user.update_last_login_on!
     if user.twofa_active?

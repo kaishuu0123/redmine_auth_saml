@@ -1,0 +1,7 @@
+<div class="box" id="redmine-saml-sudo">
+  <%= form_tag saml_sudo_path, :method => :post do %>
+    <%= hidden_field_tag 'back_url', @redmine_saml_back_url %>
+    <p><%= l(:text_saml_sudo) %></p>
+    <%= submit_tag l(:button_saml_sudo) %>
+  <% end %>
+</div>

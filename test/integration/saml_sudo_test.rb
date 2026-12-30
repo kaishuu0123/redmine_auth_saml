@@ -13,7 +13,7 @@ class SamlSudoTest < Redmine::IntegrationTest
   end
 
   def teardown
-    Setting.where(:name => 'plugin_redmine_saml').delete_all
+    Setting.where(:name => 'plugin_redmine_auth_saml').delete_all
     Setting.clear_cache
   end
 
@@ -21,7 +21,7 @@ class SamlSudoTest < Redmine::IntegrationTest
     saml_login
     expire_sudo_mode!
     get '/my/api_key'
-    assert_select '#redmine-saml-sudo form[action=?][method=post]', '/saml/sudo' do
+    assert_select '#redmine-auth-saml-sudo form[action=?][method=post]', '/saml/sudo' do
       assert_select 'input[name=back_url][value=?]', '/my/api_key'
     end
     assert_select '#sudo-form input[name=sudo_password]'
@@ -32,7 +32,7 @@ class SamlSudoTest < Redmine::IntegrationTest
     expire_sudo_mode!
     get '/my/api_key'
     assert_select '#sudo-form'
-    assert_select '#redmine-saml-sudo', 0
+    assert_select '#redmine-auth-saml-sudo', 0
   end
 
   def test_reauthentication_activates_sudo_mode
@@ -82,7 +82,7 @@ class SamlSudoTest < Redmine::IntegrationTest
     assert_equal @user.id, session[:user_id]
     expire_sudo_mode!
     get '/my/api_key'
-    assert_select '#redmine-saml-sudo'
+    assert_select '#redmine-auth-saml-sudo'
   end
 
   def test_skip_option_only_affects_sessions_of_the_idp
@@ -110,7 +110,7 @@ class SamlSudoTest < Redmine::IntegrationTest
 
   def test_authn_requests_are_signed_when_a_key_pair_is_configured
     configure(:sp_certificate => @idp.certificate.to_pem, :sp_private_key => @idp.key.to_pem)
-    url = OneLogin::RubySaml::Authrequest.new.create(RedmineSaml::Config.current.saml_settings(:force_authn => true))
+    url = OneLogin::RubySaml::Authrequest.new.create(RedmineAuthSaml::Config.current.saml_settings(:force_authn => true))
     query = URI.parse(url).query
     signature = Base64.decode64(CGI.parse(query)['Signature'].first)
     assert @idp.certificate.public_key.verify('SHA256', signature, query.split('&Signature=').first)
@@ -119,13 +119,13 @@ class SamlSudoTest < Redmine::IntegrationTest
   def test_a_mismatched_key_pair_does_not_sign
     configure(:sp_certificate => @idp.certificate.to_pem,
               :sp_private_key => OpenSSL::PKey::RSA.new(2048).to_pem)
-    config = RedmineSaml::Config.current
+    config = RedmineAuthSaml::Config.current
     assert config.invalid_signing_key_pair?
     assert_not config.saml_settings.security[:authn_requests_signed]
   end
 
   def configure(overrides={})
-    Setting.plugin_redmine_saml = {
+    Setting.plugin_redmine_auth_saml = {
       'enabled' => '1',
       'idp_entity_id' => SamlTestIdp::ENTITY_ID,
       'idp_sso_url' => SamlTestIdp::SSO_URL,
@@ -135,7 +135,7 @@ class SamlSudoTest < Redmine::IntegrationTest
   end
 
   def link_identity(user, identifier='idp-user-1')
-    RedmineSamlIdentity.link!(user, SamlTestIdp::ENTITY_ID, identifier)
+    RedmineAuthSamlIdentity.link!(user, SamlTestIdp::ENTITY_ID, identifier)
   end
 
   # Id and XML of the AuthnRequest in the redirect to the IdP

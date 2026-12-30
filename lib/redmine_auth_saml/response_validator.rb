@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module RedmineSaml
+module RedmineAuthSaml
   # Validates a SAML Response received at the ACS. Only SP-initiated responses
   # that answer a pending, unused AuthnRequest are accepted.
   class ResponseValidator
@@ -21,7 +21,7 @@ module RedmineSaml
       settings = @config.saml_settings
       # InResponseTo is read before validation only to find the pending request.
       request_id = OneLogin::RubySaml::Response.new(raw_response, :settings => settings).in_response_to
-      request = RedmineSamlRequest.pending.find_by(:request_id => request_id.to_s) if request_id.present?
+      request = RedmineAuthSamlRequest.pending.find_by(:request_id => request_id.to_s) if request_id.present?
       raise Invalid, 'no pending request matches InResponseTo' unless request
 
       response = OneLogin::RubySaml::Response.new(

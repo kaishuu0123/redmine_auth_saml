@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-module RedmineSaml
+module RedmineAuthSaml
   # Read access to the plugin settings and the derived ruby-saml settings.
   class Config
     MAX_CLOCK_DRIFT = 300
 
     def self.current
-      new(Setting.plugin_redmine_saml || {})
+      new(Setting.plugin_redmine_auth_saml || {})
     end
 
     def initialize(values)
-      defaults = Redmine::Plugin.find(:redmine_saml).settings[:default]
+      defaults = Redmine::Plugin.find(:redmine_auth_saml).settings[:default]
       @values = defaults.merge(values.to_h.stringify_keys)
     end
 

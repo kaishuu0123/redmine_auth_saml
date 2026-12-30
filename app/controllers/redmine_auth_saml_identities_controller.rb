@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Administration of all SAML account links.
-class RedmineSamlIdentitiesController < ApplicationController
+class RedmineAuthSamlIdentitiesController < ApplicationController
   layout 'admin'
   self.main_menu = false
 
@@ -10,7 +10,7 @@ class RedmineSamlIdentitiesController < ApplicationController
   require_sudo_mode :destroy
 
   def index
-    scope = RedmineSamlIdentity.preload(:user).order(:id)
+    scope = RedmineAuthSamlIdentity.preload(:user).order(:id)
     @identity_count = scope.count
     @identity_pages = Redmine::Pagination::Paginator.new @identity_count, per_page_option, params['page']
     @identities = scope.limit(@identity_pages.per_page).offset(@identity_pages.offset).to_a
@@ -25,7 +25,7 @@ class RedmineSamlIdentitiesController < ApplicationController
   private
 
   def find_identity
-    @identity = RedmineSamlIdentity.find_by_id(params[:id])
+    @identity = RedmineAuthSamlIdentity.find_by_id(params[:id])
     render_404 unless @identity
   end
 end

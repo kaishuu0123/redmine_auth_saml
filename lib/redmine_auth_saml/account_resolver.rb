@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module RedmineSaml
+module RedmineAuthSaml
   # Maps a validated SAML identity to a Redmine account.
   class AccountResolver
     class Rejected < StandardError; end
@@ -34,7 +34,7 @@ module RedmineSaml
     end
 
     def linked_user
-      identity = RedmineSamlIdentity.find_by_identifier(@config[:idp_entity_id], identifier)
+      identity = RedmineAuthSamlIdentity.find_by_identifier(@config[:idp_entity_id], identifier)
       identity&.user
     end
 
@@ -50,13 +50,13 @@ module RedmineSaml
 
       user = User.find_by_id(addresses.first.user_id)
       return unless user&.active? && !user.admin?
-      return if RedmineSamlIdentity.exists?(:user_id => user.id, :idp_entity_id => @config[:idp_entity_id])
+      return if RedmineAuthSamlIdentity.exists?(:user_id => user.id, :idp_entity_id => @config[:idp_entity_id])
 
       user
     end
 
     def link!(user)
-      RedmineSamlIdentity.link!(user, @config[:idp_entity_id], identifier)
+      RedmineAuthSamlIdentity.link!(user, @config[:idp_entity_id], identifier)
     end
 
     # Unsaved user built from the attributes; never an administrator.

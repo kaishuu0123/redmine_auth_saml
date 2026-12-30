@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Link between a Redmine account and an identity of a SAML IdP.
-class RedmineSamlIdentity < ApplicationRecord
+class RedmineAuthSamlIdentity < ApplicationRecord
   belongs_to :user
 
   validates :idp_entity_id, :identifier, :identifier_digest, presence: true

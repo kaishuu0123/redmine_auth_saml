@@ -7,7 +7,7 @@
 # The IdP posts to the ACS cross-site, where the SameSite=Lax session cookie is
 # not sent. The browser binding is therefore checked in a second step, on a
 # same-site GET, using a nonce kept in the session.
-class RedmineSamlRequest < ApplicationRecord
+class RedmineAuthSamlRequest < ApplicationRecord
   LIFETIME = 10.minutes
   COMPLETION_LIFETIME = 2.minutes
 

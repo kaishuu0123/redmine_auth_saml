@@ -1,4 +1,4 @@
-# redmine_saml
+# Redmine Auth SAML
 
 Redmine / RedMica に SAML 2.0 (SP) ログインを追加するプラグインです。
 SAML の検証には [ruby-saml](https://github.com/SAML-Toolkits/ruby-saml) 1.18.1 以上を使います
@@ -13,7 +13,7 @@ SAML の検証には [ruby-saml](https://github.com/SAML-Toolkits/ruby-saml) 1.1
 
 ```sh
 cd /path/to/redmine
-git clone <このリポジトリ> plugins/redmine_saml   # ディレクトリ名は redmine_saml 固定
+git clone <このリポジトリ> plugins/redmine_auth_saml   # ディレクトリ名は redmine_auth_saml 固定
 bundle install
 bundle exec rails redmine:plugins:migrate RAILS_ENV=production
 # Redmine を再起動
@@ -22,7 +22,7 @@ bundle exec rails redmine:plugins:migrate RAILS_ENV=production
 アンインストール:
 
 ```sh
-bundle exec rails redmine:plugins:migrate NAME=redmine_saml VERSION=0 RAILS_ENV=production
+bundle exec rails redmine:plugins:migrate NAME=redmine_auth_saml VERSION=0 RAILS_ENV=production
 ```
 
 ## 事前の確認
@@ -34,7 +34,7 @@ bundle exec rails redmine:plugins:migrate NAME=redmine_saml VERSION=0 RAILS_ENV=
 
 ## 設定
 
-「管理 > プラグイン > Redmine SAML plugin > 設定」で行います。
+「管理 > プラグイン > Redmine Auth SAML > 設定」で行います。
 
 | SP の値 | 内容 (ホスト名が `redmine.example.com` の場合) |
 |---|---|
@@ -73,7 +73,7 @@ SAML で作られたアカウントの利用者はパスワードを知らない
 利用者はリクエストを書き換えられません。Keycloak で再認証を使う場合は設定してください。鍵は次のように作れます。
 
 ```sh
-openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=redmine-saml" -keyout sp.key -out sp.crt
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=redmine-auth-saml" -keyout sp.key -out sp.crt
 ```
 
 `sp.crt` と `sp.key` の中身を「SPの署名用証明書」「SPの署名用秘密鍵」に貼ります。秘密鍵はデータベースに平文で保存されます。
@@ -238,7 +238,7 @@ SAML の識別子と Redmine ユーザーの対応はデータベースに保存
 
 ```sh
 bundle exec rails redmine:plugins:migrate RAILS_ENV=test
-bundle exec rails redmine:plugins:test NAME=redmine_saml RAILS_ENV=test
+bundle exec rails redmine:plugins:test NAME=redmine_auth_saml RAILS_ENV=test
 ```
 
 テストは使い捨ての鍵で署名した SAML 応答を生成します。

@@ -1,0 +1,7 @@
+#redmine-auth-saml-login { text-align: center; margin: 1em auto; }
+#redmine-auth-saml-login a.redmine-auth-saml-button {
+  display: inline-block;
+  padding: 0.5em 1.5em;
+  border: 1px solid #9ea7b8;
+  border-radius: 3px;
+}

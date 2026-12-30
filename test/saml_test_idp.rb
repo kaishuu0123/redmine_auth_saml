@@ -25,7 +25,7 @@ class SamlTestIdp
 
   # Returns a base64 encoded Response. Options override single values so that
   # negative cases can be built.
-  def response(request_id:, config: RedmineSaml::Config.current, **options)
+  def response(request_id:, config: RedmineAuthSaml::Config.current, **options)
     o = {
       :sign => :assertion, :name_id => 'idp-user-1',
       :name_id_format => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',

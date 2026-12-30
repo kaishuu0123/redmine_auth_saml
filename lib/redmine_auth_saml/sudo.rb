@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-module RedmineSaml
+module RedmineAuthSaml
   # Redmine's sudo mode asks for the password before sensitive actions, which
   # users of this plugin may not have. Sessions started through the IdP can
   # authenticate there again (ForceAuthn) instead.
   module Sudo
     # Set while a login through the IdP is not finished (two-factor code)
-    PENDING = :redmine_saml_pending
+    PENDING = :redmine_auth_saml_pending
     # The user who logged in through the IdP in this session
-    LOGIN = :redmine_saml_login
+    LOGIN = :redmine_auth_saml_login
 
     def self.session?(session)
       User.current.logged? && session[LOGIN] == User.current.id && Config.current.enabled?
@@ -45,11 +45,11 @@ module RedmineSaml
         @sudo_form.original_fields = params.slice(*param_names)
         # The request cannot be replayed after the round trip, so go back to
         # the page it was sent from
-        @redmine_saml_back_url = request.get? && !request.xhr? ? request.fullpath : request.referer
+        @redmine_auth_saml_back_url = request.get? && !request.xhr? ? request.fullpath : request.referer
         no_store
         respond_to do |format|
-          format.html {render 'redmine_saml/sudo'}
-          format.js   {render 'redmine_saml/sudo'}
+          format.html {render 'redmine_auth_saml/sudo'}
+          format.js   {render 'redmine_auth_saml/sudo'}
         end
       end
     end

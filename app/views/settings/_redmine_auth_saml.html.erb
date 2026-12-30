@@ -1,4 +1,4 @@
-<% config = RedmineSaml::Config.new(@settings) %>
+<% config = RedmineAuthSaml::Config.new(@settings) %>
 
 <% if config[:idp_certificate].present? && config.certificates.empty? %>
   <p class="flash error"><%= l(:error_saml_invalid_certificate) %></p>
@@ -66,7 +66,7 @@
       <em class="info"><%= l("text_saml_#{key}") %></em></p>
   <% end %>
   <p><label for="settings_clock_drift"><%= l(:field_clock_drift) %></label>
-    <%= number_field_tag 'settings[clock_drift]', config.clock_drift, :min => 0, :max => RedmineSaml::Config::MAX_CLOCK_DRIFT %></p>
+    <%= number_field_tag 'settings[clock_drift]', config.clock_drift, :min => 0, :max => RedmineAuthSaml::Config::MAX_CLOCK_DRIFT %></p>
 </fieldset>
 
 <p><%= link_to l(:label_saml_identities), saml_identities_path %></p>

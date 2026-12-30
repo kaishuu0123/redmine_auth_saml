@@ -3,8 +3,8 @@
 # SAML SP endpoints. Inherits from AccountController so that the login goes
 # through Redmine's own code for sessions, 2FA, locked / pending accounts and
 # registration.
-class RedmineSamlController < AccountController
-  NONCE_KEY = :redmine_saml_nonce
+class RedmineAuthSamlController < AccountController
+  NONCE_KEY = :redmine_auth_saml_nonce
 
   # The ACS is called cross-site by the IdP: it authenticates the request with
   # the signed assertion, and must not read or write the session.
@@ -29,7 +29,7 @@ class RedmineSamlController < AccountController
 
   # Authenticates again at the IdP, instead of the password of sudo mode
   def sudo
-    return redirect_to(signin_path) unless RedmineSaml::Sudo.session?(session)
+    return redirect_to(signin_path) unless RedmineAuthSaml::Sudo.session?(session)
 
     start_saml_request(:sudo_user => User.current)
   end
@@ -45,27 +45,27 @@ class RedmineSamlController < AccountController
     User.current = User.anonymous
     return render_404 unless saml_config.enabled?
 
-    result = RedmineSaml::ResponseValidator.new(saml_config).validate(params[:SAMLResponse].to_s)
+    result = RedmineAuthSaml::ResponseValidator.new(saml_config).validate(params[:SAMLResponse].to_s)
     check_reauthentication(result) if result.request.sudo_user_id
     token = result.request.consume!(
       'name_id' => result.name_id,
       'name_id_format' => result.name_id_format,
       'attributes' => result.attributes
     )
-    raise RedmineSaml::ResponseValidator::Invalid, 'request was already answered' unless token
+    raise RedmineAuthSaml::ResponseValidator::Invalid, 'request was already answered' unless token
 
     redirect_to saml_complete_path(:ticket => token), :status => :see_other
-  rescue RedmineSaml::ResponseValidator::Invalid => e
+  rescue RedmineAuthSaml::ResponseValidator::Invalid => e
     logger.warn "SAML response rejected from #{request.remote_ip}: #{e.message.truncate(500)}"
     redirect_to saml_complete_path, :status => :see_other
   end
 
   def complete
-    record = RedmineSamlRequest.claim(params[:ticket].to_s, session[NONCE_KEY])
+    record = RedmineAuthSamlRequest.claim(params[:ticket].to_s, session[NONCE_KEY])
     return saml_failure unless record
 
     data = record.assertion_data
-    resolver = RedmineSaml::AccountResolver.new(
+    resolver = RedmineAuthSaml::AccountResolver.new(
       saml_config,
       :name_id => data['name_id'],
       :name_id_format => data['name_id_format'],
@@ -82,7 +82,7 @@ class RedmineSamlController < AccountController
     else
       complete_login(resolver)
     end
-  rescue RedmineSaml::AccountResolver::Rejected,
+  rescue RedmineAuthSaml::AccountResolver::Rejected,
          ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
     saml_failure(e.message)
   end
@@ -90,7 +90,7 @@ class RedmineSamlController < AccountController
   private
 
   def saml_config
-    @saml_config ||= RedmineSaml::Config.current
+    @saml_config ||= RedmineAuthSaml::Config.current
   end
 
   def require_saml_enabled
@@ -105,12 +105,12 @@ class RedmineSamlController < AccountController
     earliest = result.request.started_at - saml_config.clock_drift
     return if result.authn_instant && result.authn_instant >= earliest
 
-    raise RedmineSaml::ResponseValidator::Invalid,
+    raise RedmineAuthSaml::ResponseValidator::Invalid,
           "no new authentication (AuthnInstant #{result.authn_instant.inspect})"
   end
 
   def complete_sudo(record, resolver)
-    unless RedmineSaml::Sudo.session?(session) && User.current.id == record.sudo_user_id
+    unless RedmineAuthSaml::Sudo.session?(session) && User.current.id == record.sudo_user_id
       return saml_failure('re-authentication was started by another user')
     end
     unless resolver.linked_user == User.current
@@ -126,7 +126,7 @@ class RedmineSamlController < AccountController
     session[NONCE_KEY] ||= SecureRandom.hex(32)
     authn_request = OneLogin::RubySaml::Authrequest.new
     url = authn_request.create(saml_config.saml_settings(:force_authn => sudo_user.present?))
-    RedmineSamlRequest.start!(
+    RedmineAuthSamlRequest.start!(
       :request_id => authn_request.request_id,
       :nonce => session[NONCE_KEY],
       :back_url => validate_back_url(params[:back_url].to_s) || nil,
@@ -171,7 +171,7 @@ class RedmineSamlController < AccountController
     return handle_inactive_user(user) unless user.active?
 
     reset_session
-    session[RedmineSaml::Sudo::PENDING] = user.id
+    session[RedmineAuthSaml::Sudo::PENDING] = user.id
     user.remote_ip = request.remote_ip
     user.update_last_login_on!
     if user.twofa_active?

@@ -1,0 +1,11 @@
+<% saml_config = RedmineAuthSaml::Config.current %>
+<% if saml_config.enabled? %>
+  <% content_for :header_tags do %>
+    <%= stylesheet_link_tag 'redmine_auth_saml', :plugin => 'redmine_auth_saml' %>
+  <% end %>
+  <div id="redmine-auth-saml-login">
+    <%= link_to saml_config[:button_label].presence || l(:button_saml_login),
+                saml_login_path(:back_url => params[:back_url].presence || request.referer),
+                :id => 'redmine-auth-saml-login-button', :class => 'redmine-auth-saml-button' %>
+  </div>
+<% end %>

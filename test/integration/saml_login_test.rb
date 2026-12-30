@@ -10,12 +10,12 @@ class SamlLoginTest < Redmine::IntegrationTest
   end
 
   def teardown
-    Setting.where(:name => 'plugin_redmine_saml').delete_all
+    Setting.where(:name => 'plugin_redmine_auth_saml').delete_all
     Setting.clear_cache
   end
 
   def configure(overrides={})
-    Setting.plugin_redmine_saml = {
+    Setting.plugin_redmine_auth_saml = {
       'enabled' => '1',
       'idp_entity_id' => SamlTestIdp::ENTITY_ID,
       'idp_sso_url' => SamlTestIdp::SSO_URL,
@@ -46,7 +46,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   end
 
   def link_identity(login, identifier='idp-user-1')
-    RedmineSamlIdentity.link!(User.find_by_login(login), SamlTestIdp::ENTITY_ID, identifier)
+    RedmineAuthSamlIdentity.link!(User.find_by_login(login), SamlTestIdp::ENTITY_ID, identifier)
   end
 
   def assert_logged_in_as(login)
@@ -61,7 +61,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   end
 
   def assert_response_rejected(options)
-    link_identity('jsmith') unless RedmineSamlIdentity.exists?
+    link_identity('jsmith') unless RedmineAuthSamlIdentity.exists?
     assert_no_difference 'User.count' do
       saml_login(options)
     end
@@ -76,7 +76,7 @@ class SamlLoginTest < Redmine::IntegrationTest
     assert_redirected_to '/my/page'
     assert_logged_in_as 'jsmith'
     assert_not_nil User.find_by_login('jsmith').last_login_on
-    assert_equal 0, RedmineSamlRequest.count
+    assert_equal 0, RedmineAuthSamlRequest.count
   end
 
   def test_login_with_signed_response_and_signed_assertion
@@ -98,7 +98,7 @@ class SamlLoginTest < Redmine::IntegrationTest
     post_acs(@idp.response(request_id: request_id))
     follow_redirect!
     assert_not_equal before, session.id.to_s
-    assert_nil session[:redmine_saml_nonce]
+    assert_nil session[:redmine_auth_saml_nonce]
   end
 
   def test_back_url_is_honoured
@@ -297,7 +297,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_expired_request_is_rejected
     link_identity('jsmith')
     saml_response = @idp.response(request_id: start_login)
-    RedmineSamlRequest.update_all(:expires_at => 1.minute.ago)
+    RedmineAuthSamlRequest.update_all(:expires_at => 1.minute.ago)
     post_acs(saml_response)
     follow_redirect!
     assert_rejected
@@ -310,7 +310,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   end
 
   def test_no_email_linking_by_default
-    assert_no_difference ['User.count', 'RedmineSamlIdentity.count'] do
+    assert_no_difference ['User.count', 'RedmineAuthSamlIdentity.count'] do
       saml_login(jsmith_attributes)
     end
     assert_rejected
@@ -318,7 +318,7 @@ class SamlLoginTest < Redmine::IntegrationTest
 
   def test_email_linking_when_enabled
     configure(:link_by_email => '1')
-    assert_difference 'RedmineSamlIdentity.count', 1 do
+    assert_difference 'RedmineAuthSamlIdentity.count', 1 do
       saml_login(jsmith_attributes)
     end
     assert_logged_in_as 'jsmith'
@@ -326,7 +326,7 @@ class SamlLoginTest < Redmine::IntegrationTest
 
   def test_email_linking_never_links_administrators
     configure(:link_by_email => '1', :auto_create => '1')
-    assert_no_difference ['User.count', 'RedmineSamlIdentity.count'] do
+    assert_no_difference ['User.count', 'RedmineAuthSamlIdentity.count'] do
       saml_login({:attributes => {'email' => User.find(1).mail, 'firstName' => 'A', 'lastName' => 'B'}})
     end
     assert_rejected
@@ -363,7 +363,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_locked_user_is_not_linked_by_email
     configure(:link_by_email => '1')
     User.find_by_login('jsmith').lock!
-    assert_no_difference 'RedmineSamlIdentity.count' do
+    assert_no_difference 'RedmineAuthSamlIdentity.count' do
       saml_login(jsmith_attributes)
     end
     assert_rejected
@@ -400,7 +400,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_just_in_time_creation
     configure(:auto_create => '1')
     with_settings :self_registration => '0' do
-      assert_difference ['User.count', 'RedmineSamlIdentity.count'], 1 do
+      assert_difference ['User.count', 'RedmineAuthSamlIdentity.count'], 1 do
         saml_login(new_user_attributes)
       end
     end
@@ -413,7 +413,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_just_in_time_creation_with_manual_activation
     configure(:auto_create => '1')
     with_settings :self_registration => '2' do
-      assert_difference ['User.count', 'RedmineSamlIdentity.count'], 1 do
+      assert_difference ['User.count', 'RedmineAuthSamlIdentity.count'], 1 do
         saml_login(new_user_attributes)
       end
     end
@@ -425,7 +425,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_just_in_time_creation_with_email_activation
     configure(:auto_create => '1')
     with_settings :self_registration => '1' do
-      assert_difference ['User.count', 'RedmineSamlIdentity.count'], 1 do
+      assert_difference ['User.count', 'RedmineAuthSamlIdentity.count'], 1 do
         saml_login(new_user_attributes)
       end
     end
@@ -437,7 +437,7 @@ class SamlLoginTest < Redmine::IntegrationTest
     configure(:auto_create => '1')
     ['0', '1', '2'].each do |mode|
       with_settings :self_registration => mode do
-        assert_no_difference ['User.count', 'RedmineSamlIdentity.count'] do
+        assert_no_difference ['User.count', 'RedmineAuthSamlIdentity.count'] do
           saml_login({:name_id => 'new-2', :attributes => {'email' => 'x@example.net'}})
         end
         assert_nil session[:user_id]
@@ -452,35 +452,35 @@ class SamlLoginTest < Redmine::IntegrationTest
     log_user('admin', 'admin')
     post '/saml/link'
     assert_response :redirect
-    request_id = RedmineSamlRequest.last.request_id
+    request_id = RedmineAuthSamlRequest.last.request_id
     post_acs(@idp.response(request_id: request_id))
-    assert_difference 'RedmineSamlIdentity.count', 1 do
+    assert_difference 'RedmineAuthSamlIdentity.count', 1 do
       follow_redirect!
     end
     assert_redirected_to '/saml/account'
-    assert_equal 1, RedmineSamlIdentity.last.user_id
+    assert_equal 1, RedmineAuthSamlIdentity.last.user_id
 
     get '/saml/account'
     assert_select 'table.list td', :text => 'idp-user-1'
-    delete "/saml/account/identities/#{RedmineSamlIdentity.last.id}"
-    assert_equal 0, RedmineSamlIdentity.count
+    delete "/saml/account/identities/#{RedmineAuthSamlIdentity.last.id}"
+    assert_equal 0, RedmineAuthSamlIdentity.count
   end
 
   def test_linking_an_identity_of_another_user_is_refused
     link_identity('jsmith')
     log_user('dlopper', 'foo')
     post '/saml/link'
-    post_acs(@idp.response(request_id: RedmineSamlRequest.last.request_id))
+    post_acs(@idp.response(request_id: RedmineAuthSamlRequest.last.request_id))
     follow_redirect!
     assert flash[:error].present?
-    assert_equal [User.find_by_login('jsmith').id], RedmineSamlIdentity.pluck(:user_id)
+    assert_equal [User.find_by_login('jsmith').id], RedmineAuthSamlIdentity.pluck(:user_id)
   end
 
   def test_link_requires_login
     post '/saml/link'
     assert_response :redirect
     assert_match %r{/login}, response.location
-    assert_equal 0, RedmineSamlRequest.count
+    assert_equal 0, RedmineAuthSamlRequest.count
   end
 
   def test_users_cannot_delete_identities_of_others
@@ -496,15 +496,15 @@ class SamlLoginTest < Redmine::IntegrationTest
     identity = link_identity('jsmith')
     log_user('admin', 'admin')
     get '/saml/identities'
-    assert_select "tr#redmine-saml-identity-#{identity.id}"
+    assert_select "tr#redmine-auth-saml-identity-#{identity.id}"
     delete "/saml/identities/#{identity.id}"
-    assert_equal 0, RedmineSamlIdentity.count
+    assert_equal 0, RedmineAuthSamlIdentity.count
   end
 
   def test_destroying_a_user_removes_identities
     link_identity('jsmith')
     User.find_by_login('jsmith').destroy
-    assert_equal 0, RedmineSamlIdentity.count
+    assert_equal 0, RedmineAuthSamlIdentity.count
   end
 
   # -- pages
@@ -512,7 +512,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_login_page_shows_button_and_password_form
     configure(:button_label => 'Company SSO')
     get '/login'
-    assert_select '#redmine-saml-login a', :text => 'Company SSO'
+    assert_select '#redmine-auth-saml-login a', :text => 'Company SSO'
     assert_select '#login-form input#password'
   end
 
@@ -523,7 +523,7 @@ class SamlLoginTest < Redmine::IntegrationTest
   def test_disabled
     configure(:enabled => '0')
     get '/login'
-    assert_select '#redmine-saml-login', 0
+    assert_select '#redmine-auth-saml-login', 0
     get '/saml/login'
     assert_response :not_found
     post '/saml/acs', :params => {:SAMLResponse => 'x'}
@@ -542,11 +542,11 @@ class SamlLoginTest < Redmine::IntegrationTest
 
   def test_settings_page
     log_user('admin', 'admin')
-    get '/settings/plugin/redmine_saml'
+    get '/settings/plugin/redmine_auth_saml'
     assert_response :success
     assert_select 'textarea[name=?]', 'settings[idp_certificate]'
     configure(:idp_certificate => 'broken')
-    get '/settings/plugin/redmine_saml'
+    get '/settings/plugin/redmine_auth_saml'
     assert_select 'p.flash.error'
   end
 end

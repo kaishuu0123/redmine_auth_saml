@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-Redmine::Plugin.register :redmine_saml do
-  name 'Redmine SAML plugin'
-  author 'redmine_saml contributors'
-  description 'SAML 2.0 Service Provider login for Redmine / RedMica'
+Redmine::Plugin.register :redmine_auth_saml do
+  name 'Redmine Auth SAML'
+  author 'redmine_auth_saml contributors'
+  description 'Log in to Redmine / RedMica with an external identity provider (SAML 2.0)'
   version '0.1.0'
   requires_redmine version_or_higher: '6.1'
 
@@ -27,11 +27,11 @@ Redmine::Plugin.register :redmine_saml do
     'sudo_skip' => '0',
     'allow_sha1' => '0',
     'clock_drift' => '60'
-  }, partial: 'settings/redmine_saml'
+  }, partial: 'settings/redmine_auth_saml'
 end
 
 # Keep assertions, one-time tokens and the signing key out of the logs.
 Rails.application.config.filter_parameters |= [:SAMLResponse, :sp_private_key]
 
-RedmineSaml::Hooks.name # loads the class, which registers the view hooks
-RedmineSaml.apply_patches
+RedmineAuthSaml::Hooks.name # loads the class, which registers the view hooks
+RedmineAuthSaml.apply_patches

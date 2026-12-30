@@ -1,171 +1,180 @@
 # Redmine Auth SAML
 
-Redmine / RedMica に SAML 2.0 (SP) ログインを追加するプラグインです。
-SAML の検証には [ruby-saml](https://github.com/SAML-Toolkits/ruby-saml) 1.18.1 以上を使います
-(それより前の版には署名検証回避などの脆弱性があります)。
+Log in to Redmine / RedMica with an external identity provider using SAML 2.0 (this plugin is the
+Service Provider). Password login keeps working, so a wrong provider setting never locks the
+administrator out.
 
-## 対応環境
+SAML responses are verified with [ruby-saml](https://github.com/SAML-Toolkits/ruby-saml) 1.18.1 or
+later (earlier versions have vulnerabilities such as signature verification bypass).
 
-- Redmine 7.0-stable (Rails 8.1) / RedMica stable-4.2
-- データベース: 開発時のテストは SQLite のみです。MySQL / PostgreSQL 向けに移植性を考慮していますが、未検証です。
+日本語: [README_ja.md](README_ja.md)
 
-## インストール
+## Requirements
+
+- Redmine 6.1 or 7.0, or RedMica 4.2
+- Ruby 3.2 or later (RedMica 4.2 needs 3.3 or later)
+- MySQL, MariaDB, PostgreSQL or SQLite
+
+## Installation
 
 ```sh
 cd /path/to/redmine
-git clone <このリポジトリ> plugins/redmine_auth_saml   # ディレクトリ名は redmine_auth_saml 固定
+git clone https://github.com/kaishuu0123/redmine_auth_saml.git plugins/redmine_auth_saml   # keep this directory name
 bundle install
 bundle exec rails redmine:plugins:migrate RAILS_ENV=production
-# Redmine を再起動
+# restart Redmine
 ```
 
-アンインストール:
+To uninstall:
 
 ```sh
 bundle exec rails redmine:plugins:migrate NAME=redmine_auth_saml VERSION=0 RAILS_ENV=production
 ```
 
-## 事前の確認
+## Before you start
 
-- 「管理 > 設定 > 全般」の **ホスト名** と **プロトコル** を実際の URL に合わせてください。
-  ACS URL などはリクエストの Host ヘッダではなく、この設定値から作ります。
-- 本番では **HTTPS** を使ってください。
-- サーバーの時刻を NTP で合わせてください。
+- Set **Host name** and **Protocol** in "Administration > Settings > General" to the real URL.
+  The ACS URL and others are built from these settings, not from the request's Host header.
+- Use **HTTPS** in production.
+- Keep the server clock synchronized with NTP.
 
-## 設定
+## Settings
 
-「管理 > プラグイン > Redmine Auth SAML > 設定」で行います。
+Under "Administration > Plugins > Redmine Auth SAML > Configure".
 
-| SP の値 | 内容 (ホスト名が `redmine.example.com` の場合) |
+| SP value | For the host name `redmine.example.com` |
 |---|---|
 | ACS URL | `https://redmine.example.com/saml/acs` |
-| SP エンティティID | `https://redmine.example.com/saml/metadata` (変更可) |
-| メタデータ | `https://redmine.example.com/saml/metadata` |
+| SP entity ID | `https://redmine.example.com/saml/metadata` (can be changed) |
+| Metadata URL | `https://redmine.example.com/saml/metadata` |
 
-| 設定項目 | 内容 |
+| Setting | Description |
 |---|---|
-| IdP エンティティID / SSO URL / 証明書 | IdP の画面に表示される値。SSO URL は HTTP-Redirect バインディング |
-| 識別子の属性名 | アカウントを特定する値。空欄なら NameID。**変わらず、再利用されない値**にしてください |
-| ログインIDの属性名 | ユーザー自動作成時のログインID。空欄ならメールアドレス |
-| メールアドレス / 名 / 姓の属性名 | 初期値は `email` / `firstName` / `lastName` |
-| メールアドレスで既存アカウントと連携 | 初期値は無効 |
-| 初回ログイン時にユーザーを作成 | 初期値は無効 |
-| SHA-1 署名を許可 | 初期値は無効 |
+| IdP entity ID / SSO URL / signing certificate | As shown by the IdP. The SSO URL is the HTTP-Redirect binding |
+| Identifier attribute | What identifies the account; NameID if blank. Use a value that **never changes and is never reassigned** |
+| Login attribute | Login of automatically created users; the email address if blank |
+| Email / first name / last name attribute | `email` / `firstName` / `lastName` by default |
+| Link existing accounts by email | Off by default |
+| Create users on first login | Off by default |
+| Allow SHA-1 signatures | Off by default |
 
-## 重要な操作の前の再認証 (sudo モード)
+## Re-authentication for sensitive actions (sudo mode)
 
-Redmine は、API キーの表示やユーザーの管理などの前にパスワードの再入力を求めます (`sudo_mode`、既定で有効)。
-SAML で作られたアカウントの利用者はパスワードを知らないため、SAML でログインした利用者には、次のどちらかで対応します。
+Redmine asks for the password again before actions such as showing the API key or managing users
+(`sudo_mode`, on by default). Users whose account was created through SAML do not know their password,
+so users who logged in with SAML are handled in one of two ways.
 
-* **IdP で再認証する (既定)**: パスワード欄の上に「IdPで再認証」ボタンを出します。IdP には `ForceAuthn` を指定して
-  再ログインを求め、戻ったときに 署名されたアサーションの `AuthnInstant` を確認します。指定を無視する IdP では再認証に失敗します。
-  **Keycloak は `AuthnInstant` に応答を作った時刻を入れるため、この確認だけでは再認証の省略を見抜けません**
-  (ブラウザでリクエストから `ForceAuthn` を外すと、パスワードなしで通ります)。下の「AuthnRequest への署名」を
-  設定し、IdP で署名を必須にしてください。
-  入力中の内容は引き継がれないため、戻ったあとに操作し直してください。パスワードを持つ利用者は、従来どおりパスワードでも確認できます。
-* **再確認を省く (設定「SSOの利用者は再確認を省く」、既定は無効)**: `ForceAuthn` による再認証に対応していない IdP 向けです。
-  SAML でログインした利用者には再確認を求めません。その分、ログインしたままの端末を他人が操作した場合の歯止めがなくなります。
-  パスワードでログインした利用者には、これまでどおり求めます。
+- **Authenticate again at the IdP (default)**: a button above the password field sends the user to the IdP
+  with `ForceAuthn`, and the `AuthnInstant` of the signed assertion is checked. An IdP that ignores the
+  request makes the re-authentication fail.
+  **Keycloak puts the time of the response in `AuthnInstant`, so this check alone cannot tell that
+  re-authentication was skipped** (removing `ForceAuthn` from the request in the browser gets through without
+  a password). Configure "Signed AuthnRequests" below and make the IdP require the signature.
+  Input is not carried over, so the action has to be repeated. Users who have a password can still use it.
+- **"Do not ask SSO users again" (off by default)**: for IdPs that do not support re-authentication with
+  `ForceAuthn`. Users who logged in with SAML are not asked, which also removes the protection against
+  somebody else using a session left open. Users who logged in with a password are still asked.
 
-### AuthnRequest への署名
+### Signed AuthnRequests
 
-任意の設定です。SP の証明書と秘密鍵を設定すると AuthnRequest に署名します (RSA-SHA256)。IdP が署名を必須にすれば、
-利用者はリクエストを書き換えられません。Keycloak で再認証を使う場合は設定してください。鍵は次のように作れます。
+Optional. When an SP certificate and private key are set, AuthnRequests are signed (RSA-SHA256). If the IdP
+requires the signature, users cannot alter the request. Set this up if you use re-authentication with
+Keycloak. A key pair can be created like this:
 
 ```sh
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=redmine-auth-saml" -keyout sp.key -out sp.crt
 ```
 
-`sp.crt` と `sp.key` の中身を「SPの署名用証明書」「SPの署名用秘密鍵」に貼ります。秘密鍵はデータベースに平文で保存されます。
+Paste the contents of `sp.crt` and `sp.key` into "SP signing certificate" and "SP signing private key".
+The private key is stored unencrypted in the database.
 
-## アカウントの連携
+## Linking accounts
 
-SAML の識別子と Redmine ユーザーの対応はデータベースに保存します。ログイン時の順序は次の通りです。
+The mapping between SAML identifiers and Redmine users is stored in the database. At login:
 
-1. 保存済みの連携があれば、そのユーザーでログインします。
-2. 「メールアドレスで連携」が有効なら、**主メールアドレス**が一致する有効な**非管理者**ユーザーと連携します。
-   追加メールアドレス、ロック中・未有効のユーザー、同じ IdP で連携済みのユーザーは対象外です。
-3. 「ユーザーを作成」が有効なら、新しいユーザー(非管理者)を作ります。
-4. どれにも当てはまらなければ拒否します。
+1. A stored link logs that user in.
+2. If linking by email is on, an active **non-administrator** user whose **primary address** matches is linked.
+   Additional addresses, locked or unactivated users and users already linked with the same IdP are excluded.
+3. If user creation is on, a new non-administrator user is created.
+4. Otherwise the login is refused.
 
-**管理者アカウントは自動では連携しません。** パスワードでログインし、「個人設定」右上の「SAMLログイン」から
-自分で連携してください(管理者以外も利用できます)。連携の解除は同じ画面、
-全ユーザー分の一覧と削除は設定画面下部の「SAMLアカウント連携一覧」で行えます。
+**Administrator accounts are never linked automatically.** Log in with the password and link your account
+from "SAML sign-in" at the top right of "My account" (other users can do this too). The same page removes
+the link; the list of all links is at the bottom of the settings page.
 
-メールアドレス連携は、IdP がメールアドレスの正しさを保証できる場合だけ有効にしてください。
-また、Redmine のユーザー自己登録を許可している場合、他人のメールアドレスで先に登録されたアカウントに
-連携される恐れがあります。併用する場合は注意してください。
+Enable linking by email only if the IdP guarantees that addresses are correct. If you allow self-registration,
+an account registered beforehand with somebody else's address could be linked to them.
 
-### ユーザー自動作成とユーザー登録設定
+### Automatic creation and self-registration
 
-| Redmine の「ユーザーによるアカウント登録」 | 作成されるユーザー |
+| Redmine "Self-registration" | Created user |
 |---|---|
-| メールでアカウントを有効化 | 未有効。有効化メールを送信 |
-| 手動でアカウントを有効化 | 未有効。管理者の承認が必要 |
-| 自動でアカウントを有効化 / 無効 | すぐに有効 |
+| Account activation by email | Not active; an activation email is sent |
+| Manual account activation | Not active; an administrator has to approve |
+| Automatic account activation / disabled | Active at once |
 
-必須のユーザーカスタムフィールドがある場合や、姓名・メールアドレスが送られない場合は作成に失敗します。
+Creation fails if there are required user custom fields, or if the name or email address is not sent.
 
-## Redmine 本体の機能との関係
+## How it relates to Redmine
 
-- パスワードログインはそのまま使えます。IdP の設定を誤っても管理者が締め出されることはありません。
-- ロック中のユーザーは SAML でもログインできません。
-- Redmine の二要素認証を有効にしているユーザーは、SAML の後にも確認コードが必要です。
-- パスワードの有効期限や「次回ログイン時にパスワード変更」は SAML ログインにも適用されます。
-  自動作成ユーザーはランダムなパスワードを持つため、有効期限を使う場合は
-  「パスワードを忘れた方」からの再設定が必要になります。
+- Password login keeps working.
+- Locked users cannot log in with SAML either.
+- Users with Redmine two-factor authentication are still asked for a code after SAML.
+- Password expiry and "must change password at next logon" apply to SAML logins too. Created users have a
+  random password, so with password expiry they need "Lost password".
 
-## 対応していない機能
+## Not supported
 
-- シングルログアウト (Redmine からログアウトしても IdP のセッションは残ります)
-- 暗号化アサーション
-- IdP 起点 (IdP-initiated) のログイン。必ず Redmine のログイン画面から開始してください
-- IdP メタデータ XML の取り込み、複数 IdP の同時利用
+- Single logout (the IdP session stays after logging out of Redmine)
+- Encrypted assertions
+- IdP-initiated login. Always start from the Redmine login page
+- Importing IdP metadata XML, or several IdPs
 
-## IdP ごとの設定手順
+## IdP setup
 
-画面の名称は各サービスの更新で変わることがあります。いずれの IdP も**実環境では未検証**です。
+Names in the administration consoles may change. The only IdP it has been tried with is **Keycloak 26.8**
+(login, account creation and sudo mode re-authentication).
 
-### Microsoft Entra ID
+### Microsoft Entra ID (not tried)
 
-参考: [SAML SSO の有効化](https://learn.microsoft.com/entra/identity/enterprise-apps/add-application-portal-setup-sso)、
-[クレームのカスタマイズ](https://learn.microsoft.com/entra/identity-platform/saml-claims-customization)、
-[SAML トークンのクレーム](https://learn.microsoft.com/entra/identity-platform/reference-saml-tokens)
+References: [Enable SAML SSO](https://learn.microsoft.com/entra/identity/enterprise-apps/add-application-portal-setup-sso),
+[Customize claims](https://learn.microsoft.com/entra/identity-platform/saml-claims-customization),
+[SAML token claims](https://learn.microsoft.com/entra/identity-platform/reference-saml-tokens)
 
-1. Microsoft Entra 管理センターの「Entra ID > エンタープライズ アプリ」で独自のアプリケーションを作成します。
-2. 「シングル サインオン > SAML > 基本的な SAML 構成」を編集します。
-   - 識別子 (エンティティ ID): SP エンティティID
-   - 応答 URL (Assertion Consumer Service URL): ACS URL
-3. 「SAML 証明書」から **証明書 (Base64)** をダウンロードし、中身を「IdP の署名用証明書」に貼ります。
-4. 「セットアップ」欄の **ログイン URL** を「IdP SSO URL」に、**Microsoft Entra 識別子**
-   (`https://sts.windows.net/<テナントID>/`、末尾の `/` も含む)を「IdP エンティティID」に設定します。
-5. 属性名には次のクレーム URI をそのまま入力します。
+1. In the Entra admin center, create your own application under "Entra ID > Enterprise apps".
+2. Edit "Single sign-on > SAML > Basic SAML Configuration".
+   - Identifier (Entity ID): the SP entity ID
+   - Reply URL (Assertion Consumer Service URL): the ACS URL
+3. Download **Certificate (Base64)** under "SAML Certificates" and paste it into "IdP signing certificate".
+4. Under "Set up", use the **Login URL** as "IdP SSO URL" and the **Microsoft Entra Identifier**
+   (`https://sts.windows.net/<tenant ID>/`, including the trailing `/`) as "IdP entity ID".
+5. Enter these claim URIs as attribute names.
 
-   | プラグインの設定 | 値 |
+   | Plugin setting | Value |
    |---|---|
-   | 識別子の属性名 | `http://schemas.microsoft.com/identity/claims/objectidentifier` |
-   | ログインIDの属性名 | 空欄、または `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name` (UPN) |
-   | メールアドレス | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` |
-   | 名 | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname` |
-   | 姓 | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname` |
+   | Identifier attribute | `http://schemas.microsoft.com/identity/claims/objectidentifier` |
+   | Login attribute | blank, or `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name` (UPN) |
+   | Email | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` |
+   | First name | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname` |
+   | Last name | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname` |
 
-   識別子には、変更されないオブジェクトIDを推奨します(既定の NameID は UPN で、変わることがあります)。
-   メールのクレームは、ユーザーにメールアドレスが設定されていないと送られません。
-6. 「ユーザーとグループ」で利用者を割り当てます。
+   The object ID is recommended as identifier because it does not change (the default NameID is the UPN,
+   which can). The email claim is only sent for users who have an email address.
+6. Assign users under "Users and groups".
 
-署名オプションは既定(アサーションへの署名、SHA-256)のままで動作する想定です。
+The default signing options (signed assertion, SHA-256) are expected to work.
 
-### Okta
+### Okta (not tried)
 
-参考: [SAML app integration の項目](https://help.okta.com/en-us/content/topics/apps/aiw-saml-reference.htm)
+Reference: [SAML app integration fields](https://help.okta.com/en-us/content/topics/apps/aiw-saml-reference.htm)
 
-1. 管理コンソールの「Applications > Create App Integration > SAML 2.0」を選びます。
-2. SAML 設定:
-   - Single sign-on URL: ACS URL
-   - Audience URI (SP Entity ID): SP エンティティID
-   - Name ID format: 任意(プラグイン側を「IdPの既定値」にした場合)
-   - 詳細設定の Assertion Signature: **Signed**、Signature / Digest Algorithm: SHA-256
-3. Attribute Statements:
+1. "Applications > Create App Integration > SAML 2.0".
+2. SAML settings:
+   - Single sign-on URL: the ACS URL
+   - Audience URI (SP Entity ID): the SP entity ID
+   - Name ID format: any (with the plugin set to "IdP default")
+   - Advanced settings: Assertion Signature **Signed**, Signature / Digest Algorithm SHA-256
+3. Attribute statements:
 
    | Name | Value |
    |---|---|
@@ -173,76 +182,76 @@ SAML の識別子と Redmine ユーザーの対応はデータベースに保存
    | `firstName` | `user.firstName` |
    | `lastName` | `user.lastName` |
 
-4. 作成後に表示される SAML の設定手順から、Identity Provider Single Sign-On URL、
-   Identity Provider Issuer、X.509 Certificate を転記します。
-5. 利用者をアプリに割り当てます。
+4. Copy the Identity Provider Single Sign-On URL, Identity Provider Issuer and X.509 Certificate from the
+   setup instructions shown afterwards.
+5. Assign users to the app.
 
-識別子を NameID 以外にする場合は、Okta の変更されないユーザーID (`user.id`) を属性として追加し、
-その属性名を「識別子の属性名」に指定してください。
+To use something other than the NameID as identifier, send Okta's immutable user ID (`user.id`) as an
+attribute and enter its name as "Identifier attribute".
 
 ### Keycloak
 
-参考: [Server Administration Guide - Creating a SAML client](https://www.keycloak.org/docs/latest/server_admin/index.html)
+Reference: [Server Administration Guide - Creating a SAML client](https://www.keycloak.org/docs/latest/server_admin/index.html)
 
-1. 「Clients > Create client」で Client type に **SAML** を選び、**Client ID に SP エンティティID** を入力します。
-2. Settings タブ:
-   - Valid redirect URIs と Master SAML Processing URL: ACS URL
-   - Name ID Format: `persistent`、Force Name ID Format: On
+1. "Clients > Create client", choose Client type **SAML** and enter **the SP entity ID as Client ID**.
+2. Settings tab:
+   - Valid redirect URIs and Master SAML Processing URL: the ACS URL
+   - Name ID Format: `persistent`, Force Name ID Format: On
    - Force POST Binding: **On**
-   - Sign assertions: **On** (必須)
-3. Keys タブの **Client signature required** は、「AuthnRequest への署名」を設定した場合は On にして SP の証明書を
-   取り込みます(sudo モードの再認証を使うなら推奨)。署名を設定しない場合は Off にします。
-4. 「Client scopes > <Client ID>-dedicated > Add mapper」で User Property のマッパーを追加し、
-   `email` / `firstName` / `lastName` を同じ SAML Attribute Name で出力します。
-5. プラグインの設定:
-   - IdP エンティティID: `https://<keycloak>/realms/<realm>`
+   - Sign assertions: **On** (required)
+3. Keys tab: if you configured "Signed AuthnRequests", turn **Client signature required** on and import the
+   SP certificate (recommended if you use sudo mode re-authentication). Otherwise turn it off.
+4. Under "Client scopes > <Client ID>-dedicated > Add mapper", add User Property mappers that send
+   `email` / `firstName` / `lastName` under the same SAML Attribute Names.
+5. Plugin settings:
+   - IdP entity ID: `https://<keycloak>/realms/<realm>`
    - IdP SSO URL: `https://<keycloak>/realms/<realm>/protocol/saml`
-   - 証明書: `https://<keycloak>/realms/<realm>/protocol/saml/descriptor` の `X509Certificate`
+   - Certificate: the `X509Certificate` in `https://<keycloak>/realms/<realm>/protocol/saml/descriptor`
 
-### Google Workspace
+### Google Workspace (not tried)
 
-参考: [カスタム SAML アプリの設定](https://knowledge.workspace.google.com/admin/apps/set-up-your-own-custom-saml-app)
+Reference: [Set up a custom SAML app](https://knowledge.workspace.google.com/admin/apps/set-up-your-own-custom-saml-app)
 
-1. 管理コンソールの「アプリ > ウェブアプリとモバイルアプリ > アプリを追加 > カスタム SAML アプリの追加」を開きます(特権管理者が必要)。
-2. 表示される SSO の URL、エンティティ ID、証明書をプラグインに転記します。
-3. ACS の URL(https 必須)とエンティティ ID に SP の値を入力します。
-4. Name ID は既定でプライマリ メールです。属性マッピングで Primary email → `email`、
-   First name → `firstName`、Last name → `lastName` を追加します。
-5. 「ユーザー アクセス」でアプリをオンにします(反映に時間がかかることがあります)。
+1. In the admin console, "Apps > Web and mobile apps > Add app > Add custom SAML app" (super administrator).
+2. Copy the SSO URL, Entity ID and certificate into the plugin.
+3. Enter the SP's ACS URL (HTTPS required) and entity ID.
+4. The Name ID is the primary email by default. Map Primary email to `email`, First name to `firstName`
+   and Last name to `lastName`.
+5. Turn the app on under "User access" (it can take a while).
 
-メールアドレスは変更・再利用される可能性があるため、識別子を NameID(メール)にする場合は運用に注意してください。
+Email addresses can change and be reused; take care if you identify users by NameID (email).
 
-## トラブルシューティング
+## Troubleshooting
 
-利用者には詳細を表示しません。原因は Redmine のログの `SAML response rejected` / `SAML login failed` を確認してください。
+Users see no details. Look for `SAML response rejected` / `SAML login failed` in the Redmine log.
 
-| ログ | 確認すること |
+| Log | Check |
 |---|---|
-| Invalid Signature | 証明書 |
-| Assertion ... is not signed | IdP のアサーション署名設定 |
-| Doesn't match the issuer | IdP エンティティID (末尾の `/` を含めて一致) |
-| Invalid Audience / received at ... instead of | SP エンティティID、ホスト名・プロトコル設定 |
-| NotBefore / NotOnOrAfter | サーバー時刻、許容する時刻のずれ |
-| no pending request matches InResponseTo | 10分以上経過、再送信、IdP 起点のログイン |
+| Invalid Signature | The certificate |
+| Assertion ... is not signed | Assertion signing at the IdP |
+| Doesn't match the issuer | IdP entity ID (including a trailing `/`) |
+| Invalid Audience / received at ... instead of | SP entity ID, host name and protocol settings |
+| NotBefore / NotOnOrAfter | Server clock, allowed clock drift |
+| no pending request matches InResponseTo | More than 10 minutes passed, a resend, or IdP-initiated login |
 
-## セキュリティ上の仕組み
+## Security
 
-- アサーションの署名を必須とし、Issuer / Audience / Destination / Recipient / 有効期限を検証します。
-- 署名されたアサーション内の `InResponseTo` が、発行した未使用のリクエストと一致する場合だけ受け付けます。
-  リクエストは1回しか使えないため、同じ応答の再送は拒否されます。
-- ACS への POST はクロスサイトのためセッションクッキー (SameSite=Lax) が送られません。
-  ACS ではセッションに触れず、直後の同一サイトの画面で、ログインを開始したブラウザであることを確認してからログインします。
-- ログイン時にセッションを作り直し、戻り先 URL は Redmine 本体の検証を通します。
+- Assertions must be signed. Issuer, Audience, Destination, Recipient and validity period are verified.
+- A response is accepted only if the `InResponseTo` in the signed assertion matches an issued, unused request.
+  A request can be used once, so replaying a response fails.
+- The POST to the ACS URL is cross-site and carries no session cookie (SameSite=Lax). The ACS does not touch
+  the session; the next same-site page checks that it is the browser that started the login, then logs in.
+- The session is recreated at login, and the return URL goes through Redmine's validation.
 
-## テスト
+## Tests
 
 ```sh
 bundle exec rails redmine:plugins:migrate RAILS_ENV=test
 bundle exec rails redmine:plugins:test NAME=redmine_auth_saml RAILS_ENV=test
 ```
 
-テストは使い捨ての鍵で署名した SAML 応答を生成します。
+The tests generate SAML responses signed with a throwaway key.
 
-## ライセンス
+## License
 
-GNU General Public License version 2 またはそれ以降 (GPL-2.0-or-later)
+GNU General Public License version 2 or later (GPL-2.0-or-later)

@@ -42,7 +42,7 @@ bundle exec rails redmine:plugins:migrate NAME=redmine_auth_saml VERSION=0 RAILS
 
 ### Defaults
 
-"Create users on first login" is **on**. **Everybody who can authenticate at the IdP can get a
+"Automatic user creation" is **on**. **Everybody who can authenticate at the IdP can get a
 Redmine account** (an active one, even if self-registration is disabled). To limit who can, restrict the
 assignment at the IdP or turn this setting off.
 
@@ -65,10 +65,10 @@ Under "Administration > Plugins > Redmine Auth SAML > Configure".
 | Identifier attribute | What identifies the account; NameID if blank. Use a value that **never changes and is never reassigned** |
 | Login attribute | Login of automatically created users; the email address if blank |
 | Email / first name / last name attribute | `email` / `firstName` / `lastName` by default |
-| Users may link their account | Off by default. While off, administrator accounts cannot be linked |
-| Link existing accounts by email | Off by default |
-| Create users on first login | On by default |
-| Allow SHA-1 signatures | Off by default |
+| Linking by users | Off by default. While off, administrator accounts cannot be linked |
+| Link by email address | Off by default |
+| Automatic user creation | On by default |
+| SHA-1 signatures | Off by default |
 
 ## Re-authentication for sensitive actions (sudo mode)
 
@@ -83,7 +83,7 @@ so users who logged in with SAML are handled in one of two ways.
   re-authentication was skipped** (removing `ForceAuthn` from the request in the browser gets through without
   a password). Configure "Signed AuthnRequests" below and make the IdP require the signature.
   Input is not carried over, so the action has to be repeated. Users who have a password can still use it.
-- **"Do not ask SSO users again" (off by default)**: for IdPs that do not support re-authentication with
+- **"Password confirmation" (off by default)**: for IdPs that do not support re-authentication with
   `ForceAuthn`. Users who logged in with SAML are not asked, which also removes the protection against
   somebody else using a session left open. Users who logged in with a password are still asked.
 
@@ -112,7 +112,7 @@ The mapping between SAML identifiers and Redmine users is stored in the database
 
 **Administrator accounts are never linked automatically.** Turn on "Users may link their account", log in with the password and link your account
 from "SAML sign-in" at the top right of "My account" (other users can do this too). A security notification is emailed to the user when a link is added or removed. The same page removes
-the link; the list of all links is at the bottom of the settings page.
+the link; the list of all links is under "Administration > SAML linked users".
 
 Enable linking by email only if the IdP guarantees that addresses are correct. If you allow self-registration,
 an account registered beforehand with somebody else's address could be linked to them.

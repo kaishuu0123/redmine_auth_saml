@@ -30,6 +30,12 @@ Redmine::Plugin.register :redmine_auth_saml do
     'allow_sha1' => '0',
     'clock_drift' => '60'
   }, partial: 'settings/redmine_auth_saml'
+
+  menu :admin_menu, :redmine_auth_saml_identities,
+       {:controller => 'redmine_auth_saml_identities', :action => 'index'},
+       :caption => :label_saml_identities,
+       :icon => 'key',
+       :html => {:class => 'icon icon-key redmine-auth-saml-identities'}
 end
 
 # Keep assertions, one-time tokens and the signing key out of the logs.

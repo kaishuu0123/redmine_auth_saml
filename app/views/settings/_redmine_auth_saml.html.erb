@@ -27,7 +27,7 @@
   <legend><%= l(:label_saml_identity_provider) %></legend>
   <p><label for="settings_enabled"><%= l(:field_saml_enabled) %></label>
     <%= hidden_field_tag 'settings[enabled]', '0', :id => nil %>
-    <%= check_box_tag 'settings[enabled]', '1', config.flag?(:enabled) %></p>
+    <label class="inline"><%= check_box_tag 'settings[enabled]', '1', config.flag?(:enabled) %> <%= l(:label_saml_enable) %></label></p>
   <p><label for="settings_idp_entity_id"><%= l(:field_idp_entity_id) %></label>
     <%= text_field_tag 'settings[idp_entity_id]', config[:idp_entity_id], :size => 70 %></p>
   <p><label for="settings_idp_sso_url"><%= l(:field_idp_sso_url) %></label>
@@ -47,6 +47,7 @@
 
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_attribute_mapping) %></legend>
+  <p><em class="info"><%= l(:text_saml_attributes) %></em></p>
   <% %w(identifier login mail firstname lastname).each do |key| %>
     <p><label for="settings_attr_<%= key %>"><%= l("field_saml_attr_#{key}") %></label>
       <%= text_field_tag "settings[attr_#{key}]", config["attr_#{key}"], :size => 70 %>
@@ -57,17 +58,36 @@
   <% end %>
 </fieldset>
 
+<% checkbox = lambda do |key, option|
+     content_tag(:p,
+       label_tag("settings_#{key}", l("field_saml_#{key}")) +
+       hidden_field_tag("settings[#{key}]", '0', :id => nil) +
+       content_tag(:label, check_box_tag("settings[#{key}]", '1', config.flag?(key)) + ' ' + l(option), :class => 'inline') +
+       content_tag(:em, l("text_saml_#{key}"), :class => 'info'))
+   end %>
+
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_accounts_and_security) %></legend>
+  <%= checkbox.call('auto_create', :label_saml_create_on_first_login) %>
   <p><em class="info"><%= l(:text_saml_existing_users) %></em></p>
-  <% %w(allow_self_link link_by_email auto_create sudo_skip allow_sha1).each do |key| %>
-    <p><label for="settings_<%= key %>"><%= l("field_saml_#{key}") %></label>
-      <%= hidden_field_tag "settings[#{key}]", '0', :id => nil %>
-      <%= check_box_tag "settings[#{key}]", '1', config.flag?(key) %>
-      <em class="info"><%= l("text_saml_#{key}") %></em></p>
-  <% end %>
+  <%= checkbox.call('allow_self_link', :label_saml_allow) %>
+  <%= checkbox.call('link_by_email', :label_saml_enable) %>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_saml_sudo) %></legend>
+  <%= checkbox.call('sudo_skip', :label_saml_no_sudo) %>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_saml_advanced) %></legend>
+  <%= checkbox.call('allow_sha1', :label_saml_allow) %>
   <p><label for="settings_clock_drift"><%= l(:field_clock_drift) %></label>
     <%= number_field_tag 'settings[clock_drift]', config.clock_drift, :min => 0, :max => RedmineAuthSaml::Config::MAX_CLOCK_DRIFT %></p>
 </fieldset>
 
-<p><%= link_to l(:label_saml_identities), saml_identities_path %></p>
+<fieldset class="box tabular">
+  <legend><%= l(:label_saml_linked_users) %></legend>
+  <p><%= link_to l(:label_saml_open_identities), saml_identities_path %>
+    <em class="info"><%= l(:text_saml_identities) %></em></p>
+</fieldset>

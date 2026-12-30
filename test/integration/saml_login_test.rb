@@ -533,6 +533,7 @@ class SamlLoginTest < Redmine::IntegrationTest
     identity = link_identity('jsmith')
     log_user('admin', 'admin')
     get '/saml/identities'
+    assert_select '#admin-menu a.redmine-auth-saml-identities.selected'
     assert_select "tr#redmine-auth-saml-identity-#{identity.id}"
     delete "/saml/identities/#{identity.id}"
     assert_equal 0, RedmineAuthSamlIdentity.count

@@ -27,6 +27,8 @@ en:
   field_saml_attr_mail: "Email attribute"
   field_saml_attr_firstname: "First name attribute"
   field_saml_attr_lastname: "Last name attribute"
+  field_saml_allow_self_link: "Users may link their account"
+  text_saml_allow_self_link: "Users add the link from \"My account\". Administrator accounts can only be linked this way."
   field_saml_link_by_email: "Link existing accounts by email"
   field_saml_auto_create: "Create users on first login"
   field_saml_allow_sha1: "Allow SHA-1 signatures"

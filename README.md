@@ -54,6 +54,7 @@ Under "Administration > Plugins > Redmine Auth SAML > Configure".
 | Identifier attribute | What identifies the account; NameID if blank. Use a value that **never changes and is never reassigned** |
 | Login attribute | Login of automatically created users; the email address if blank |
 | Email / first name / last name attribute | `email` / `firstName` / `lastName` by default |
+| Users may link their account | On by default. When off, administrator accounts cannot be linked |
 | Link existing accounts by email | Off by default |
 | Create users on first login | Off by default |
 | Allow SHA-1 signatures | Off by default |

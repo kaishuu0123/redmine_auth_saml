@@ -27,6 +27,8 @@ ja:
   field_saml_attr_mail: "メールアドレスの属性名"
   field_saml_attr_firstname: "名の属性名"
   field_saml_attr_lastname: "姓の属性名"
+  field_saml_allow_self_link: "ユーザー自身による連携を許可"
+  text_saml_allow_self_link: "利用者が「個人設定」から連携できます。管理者アカウントは、この方法でのみ連携できます。"
   field_saml_link_by_email: "メールアドレスで既存アカウントと連携"
   field_saml_auto_create: "初回ログイン時にユーザーを作成"
   field_saml_allow_sha1: "SHA-1署名を許可"

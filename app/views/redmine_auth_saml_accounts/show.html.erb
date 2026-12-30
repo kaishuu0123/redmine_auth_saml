@@ -24,7 +24,7 @@
   <p class="nodata"><%= l(:label_no_data) %></p>
 <% end %>
 
-<% if @config.enabled? && @identities.none? {|i| i.idp_entity_id == @config[:idp_entity_id]} %>
+<% if @config.enabled? && @config.flag?(:allow_self_link) && @identities.none? {|i| i.idp_entity_id == @config[:idp_entity_id]} %>
   <%= form_tag(saml_link_path, :method => :post) do %>
     <p><%= submit_tag l(:button_saml_link) %></p>
   <% end %>

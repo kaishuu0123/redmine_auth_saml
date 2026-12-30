@@ -59,7 +59,7 @@
 
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_accounts_and_security) %></legend>
-  <% %w(link_by_email auto_create sudo_skip allow_sha1).each do |key| %>
+  <% %w(allow_self_link link_by_email auto_create sudo_skip allow_sha1).each do |key| %>
     <p><label for="settings_<%= key %>"><%= l("field_saml_#{key}") %></label>
       <%= hidden_field_tag "settings[#{key}]", '0', :id => nil %>
       <%= check_box_tag "settings[#{key}]", '1', config.flag?(key) %>

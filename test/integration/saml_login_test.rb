@@ -70,6 +70,19 @@ class SamlLoginTest < Redmine::IntegrationTest
 
   # -- successful logins
 
+  def test_users_cannot_link_their_account_when_it_is_not_allowed
+    configure('allow_self_link' => '0')
+    log_user('jsmith', 'jsmith')
+    get '/saml/account'
+    assert_response :success
+    assert_select 'form[action=?]', '/saml/link', 0
+
+    assert_no_difference 'RedmineAuthSamlRequest.count' do
+      post '/saml/link'
+    end
+    assert_response :not_found
+  end
+
   def test_login_with_linked_identity
     link_identity('jsmith')
     saml_login

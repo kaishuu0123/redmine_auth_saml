@@ -22,6 +22,7 @@ class RedmineAuthSamlController < AccountController
   # Links the account of the logged in user to an identity of the IdP.
   def link
     return require_login unless User.current.logged?
+    return render_404 unless saml_config.flag?(:allow_self_link)
 
     start_saml_request(:link_user => User.current)
   end
@@ -138,6 +139,9 @@ class RedmineAuthSamlController < AccountController
   end
 
   def complete_link(record, resolver)
+    # The setting may have been turned off while the user was at the IdP
+    return saml_failure('linking by users is disabled') unless saml_config.flag?(:allow_self_link)
+
     unless User.current.logged? && User.current.id == record.link_user_id
       return saml_failure('link was started by another user')
     end

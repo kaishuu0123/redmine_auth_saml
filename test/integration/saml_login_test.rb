@@ -349,6 +349,15 @@ class SamlLoginTest < Redmine::IntegrationTest
     assert_rejected
   end
 
+  def test_auto_creation_tells_that_the_account_exists
+    configure(:auto_create => '1')
+    assert_no_difference ['User.count', 'RedmineAuthSamlIdentity.count'] do
+      saml_login(jsmith_attributes)
+    end
+    assert_redirected_to '/login'
+    assert flash[:error].start_with?(I18n.t(:error_saml_account_exists)), flash[:error]
+  end
+
   def test_email_linking_when_enabled
     configure(:link_by_email => '1')
     assert_difference 'RedmineAuthSamlIdentity.count', 1 do

@@ -70,3 +70,4 @@ en:
   text_saml_identities: "See which users are connected to an IdP account, and remove the connection."
   label_saml_signing: "Signing of login requests (optional)"
   text_saml_sp_entity_id: "Normally leave this empty. It is the name that identifies this Redmine at the IdP (the Client ID in Keycloak); the metadata URL is used when empty. Enter a value only if the IdP requires a different one."
+  error_saml_account_exists: "No account was created because one with the same email address or login already exists. Please contact your administrator."

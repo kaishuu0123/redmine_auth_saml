@@ -70,3 +70,4 @@ ja:
   text_saml_identities: "どのユーザーがIdPのアカウントと連携しているかを確認し、連携を解除できます。"
   label_saml_signing: "ログイン要求への署名 (任意)"
   text_saml_sp_entity_id: "通常は空欄にしてください。このRedmineをIdPで区別する名前(KeycloakではClient ID)で、空欄の場合はメタデータURLを使います。IdP側で別の値が決まっている場合だけ入力します。"
+  error_saml_account_exists: "同じメールアドレスまたはログインIDのアカウントがすでにあるため、アカウントを作成できませんでした。管理者に連絡してください。"

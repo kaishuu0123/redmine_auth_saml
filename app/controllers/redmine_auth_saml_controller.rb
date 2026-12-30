@@ -202,6 +202,10 @@ class RedmineAuthSamlController < AccountController
   def create_saml_user(resolver)
     resolver.identifier # fail before creating anything
     user = resolver.build_user
+    # Said explicitly: validation messages are only logged
+    if resolver.account_exists?(user)
+      return saml_failure('email address or login already in use', :error_saml_account_exists)
+    end
     user.register
     reset_session
     failed = proc {return saml_failure(user.errors.full_messages.join(', '), :error_saml_creation_failed)}
@@ -229,7 +233,7 @@ class RedmineAuthSamlController < AccountController
   def saml_failure(reason=nil, message=:error_saml_failed)
     logger.warn "SAML login failed from #{request.remote_ip}: #{reason}" if reason
     flash[:error] = l(message)
-    if message == :error_saml_no_account && saml_config.flag?(:allow_self_link)
+    if [:error_saml_no_account, :error_saml_account_exists].include?(message) && saml_config.flag?(:allow_self_link)
       flash[:error] = "#{flash[:error]} #{l(:text_saml_link_hint)}"
     end
     redirect_to User.current.logged? ? home_path : signin_path

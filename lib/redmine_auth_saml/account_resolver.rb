@@ -55,6 +55,12 @@ module RedmineAuthSaml
       user
     end
 
+    # Whether the email address or the login of a new user is already taken
+    def account_exists?(user)
+      (user.mail.present? && User.having_mail(user.mail).exists?) ||
+        (user.login.present? && User.find_by_login(user.login).present?)
+    end
+
     def link!(user)
       RedmineAuthSamlIdentity.link!(user, @config[:idp_entity_id], identifier)
     end

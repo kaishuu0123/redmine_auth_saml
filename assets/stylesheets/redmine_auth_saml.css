@@ -1,7 +1,23 @@
-#redmine-auth-saml-login { text-align: center; margin: 1em auto; }
+/* As wide as Redmine's login form, and the same look as the OIDC plugin */
+#redmine-auth-saml-login {
+  inline-size: 340px;
+  max-inline-size: 100%;
+  margin: 0.5em auto;
+  text-align: center;
+}
+
 #redmine-auth-saml-login a.redmine-auth-saml-button {
-  display: inline-block;
-  padding: 0.5em 1.5em;
-  border: 1px solid #9ea7b8;
+  display: block;
+  box-sizing: border-box;
+  padding: 0.6em;
+  line-height: 1.5;
+  color: var(--oc-gray-9);
+  background-color: var(--oc-white);
+  border: 1px solid var(--oc-gray-4);
   border-radius: 3px;
+  text-decoration: none;
+}
+
+#redmine-auth-saml-login a.redmine-auth-saml-button:hover {
+  background-color: var(--oc-gray-2);
 }

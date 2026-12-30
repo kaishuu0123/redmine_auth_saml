@@ -20,6 +20,7 @@ class SamlLoginTest < Redmine::IntegrationTest
       'idp_entity_id' => SamlTestIdp::ENTITY_ID,
       'idp_sso_url' => SamlTestIdp::SSO_URL,
       'idp_certificate' => @idp.certificate.to_pem,
+      'allow_self_link' => '1',
       'attr_mail' => 'email', 'attr_firstname' => 'firstName', 'attr_lastname' => 'lastName'
     }.merge(overrides.stringify_keys)
   end
@@ -81,6 +82,24 @@ class SamlLoginTest < Redmine::IntegrationTest
       post '/saml/link'
     end
     assert_response :not_found
+  end
+
+  def test_linking_is_off_by_default
+    assert_equal '0', Redmine::Plugin.find(:redmine_auth_saml).settings[:default]['allow_self_link']
+  end
+
+  def test_a_second_identity_of_the_same_idp_is_refused_and_the_owner_is_notified
+    log_user('jsmith', 'jsmith')
+    link = lambda do |identifier|
+      post '/saml/link'
+      post_acs(@idp.response(:request_id => RedmineAuthSamlRequest.last.request_id, :name_id => identifier))
+      follow_redirect!
+    end
+    Mailer.expects(:deliver_security_notification).once
+    link.call('idp-user-1')
+    link.call('idp-user-2')
+    assert_equal ['idp-user-1'], User.find_by_login('jsmith').redmine_auth_saml_identities.pluck(:identifier)
+    assert_equal I18n.t(:error_saml_already_linked), flash[:error]
   end
 
   def test_login_with_linked_identity

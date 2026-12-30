@@ -18,6 +18,7 @@ class RedmineAuthSamlIdentitiesController < ApplicationController
 
   def destroy
     @identity.destroy
+    @identity.notify_owner(:mail_body_saml_unlinked)
     flash[:notice] = l(:notice_successful_delete)
     redirect_to saml_identities_path
   end

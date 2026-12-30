@@ -22,7 +22,7 @@ Redmine::Plugin.register :redmine_auth_saml do
     'attr_firstname' => 'firstName',
     'attr_lastname' => 'lastName',
     'button_label' => '',
-    'allow_self_link' => '1',
+    'allow_self_link' => '0',
     'link_by_email' => '0',
     'auto_create' => '0',
     'sudo_skip' => '0',

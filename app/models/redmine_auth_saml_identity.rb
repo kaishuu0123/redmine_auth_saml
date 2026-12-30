@@ -20,4 +20,17 @@ class RedmineAuthSamlIdentity < ApplicationRecord
     create!(:user => user, :idp_entity_id => idp_entity_id,
             :identifier => identifier, :identifier_digest => digest(identifier))
   end
+
+  # Warns the owner of the account by email that a way to log in changed
+  def notify_owner(message)
+    return unless user&.active?
+
+    sender = User.current.logged? ? User.current : user
+    Mailer.deliver_security_notification(
+      user, sender,
+      :message => message, :value => idp_entity_id,
+      :title => :label_my_account,
+      :url => {:controller => 'my', :action => 'account'}
+    )
+  end
 end

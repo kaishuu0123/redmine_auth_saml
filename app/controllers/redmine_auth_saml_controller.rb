@@ -151,7 +151,13 @@ class RedmineAuthSamlController < AccountController
       return saml_failure("identity is already linked to user ##{linked.id}")
     end
 
-    resolver.link!(User.current) unless linked
+    unless linked
+      if User.current.redmine_auth_saml_identities.exists?(:idp_entity_id => saml_config[:idp_entity_id])
+        return saml_failure('account already linked to another identity of this IdP', :error_saml_already_linked)
+      end
+
+      resolver.link!(User.current).notify_owner(:mail_body_saml_linked)
+    end
     flash[:notice] = l(:notice_saml_linked)
     redirect_to saml_account_path
   end
@@ -160,7 +166,7 @@ class RedmineAuthSamlController < AccountController
     user = resolver.linked_user
     unless user
       if (user = resolver.user_by_mail)
-        resolver.link!(user)
+        resolver.link!(user).notify_owner(:mail_body_saml_linked)
         logger.info "SAML identity linked by email to '#{user.login}'"
       elsif saml_config.flag?(:auto_create)
         return create_saml_user(resolver)
@@ -223,6 +229,9 @@ class RedmineAuthSamlController < AccountController
   def saml_failure(reason=nil, message=:error_saml_failed)
     logger.warn "SAML login failed from #{request.remote_ip}: #{reason}" if reason
     flash[:error] = l(message)
+    if message == :error_saml_no_account && saml_config.flag?(:allow_self_link)
+      flash[:error] = "#{flash[:error]} #{l(:text_saml_link_hint)}"
+    end
     redirect_to User.current.logged? ? home_path : signin_path
   end
 end

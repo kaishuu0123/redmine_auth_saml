@@ -6,7 +6,8 @@ module RedmineAuthSaml
   class ResponseValidator
     class Invalid < StandardError; end
 
-    Result = Struct.new(:request, :name_id, :name_id_format, :attributes, :authn_instant)
+    Result = Struct.new(:request, :name_id, :name_id_format, :attributes, :authn_instant,
+                        :session_index)
 
     SIGNED_CONFIRMATION = '/a:Subject/a:SubjectConfirmation'
     BEARER = 'urn:oasis:names:tc:SAML:2.0:cm:bearer'
@@ -40,7 +41,7 @@ module RedmineAuthSaml
         [name.to_s, Array(values).first.to_s]
       end
       Result.new(request, response.name_id, response.name_id_format.to_s, attributes,
-                 authn_instant(response))
+                 authn_instant(response), response.sessionindex.to_s)
     rescue Invalid
       raise
     rescue StandardError => e

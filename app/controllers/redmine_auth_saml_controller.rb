@@ -9,7 +9,7 @@ class RedmineAuthSamlController < AccountController
   # The ACS is called cross-site by the IdP: it authenticates the request with
   # the signed assertion, and must not read or write the session.
   skip_before_action :verify_authenticity_token, :session_expiration, :user_setup,
-                     :set_localization, :check_twofa_activation, :only => :acs
+                     :set_localization, :check_twofa_activation, :only => [:acs, :slo]
 
   before_action :require_saml_enabled, :except => :metadata
 
@@ -35,6 +35,13 @@ class RedmineAuthSamlController < AccountController
     start_saml_request(:sudo_user => User.current)
   end
 
+  # The IdP sends the browser back here after a logout. Redmine's session is
+  # already over, so the message itself is of no consequence and is not read.
+  def slo
+    request.session_options[:skip] = true
+    redirect_to home_url, :status => :see_other
+  end
+
   def metadata
     xml = OneLogin::RubySaml::Metadata.new.generate(saml_config.saml_settings, false)
     render :body => xml, :content_type => 'application/samlmetadata+xml'
@@ -51,7 +58,8 @@ class RedmineAuthSamlController < AccountController
     token = result.request.consume!(
       'name_id' => result.name_id,
       'name_id_format' => result.name_id_format,
-      'attributes' => result.attributes
+      'attributes' => result.attributes,
+      'session_index' => result.session_index
     )
     raise RedmineAuthSaml::ResponseValidator::Invalid, 'request was already answered' unless token
 
@@ -81,6 +89,9 @@ class RedmineAuthSamlController < AccountController
     elsif record.link_user_id
       complete_link(record, resolver)
     else
+      if saml_config.idp_logout?
+        @logout_data = data.slice('name_id', 'name_id_format', 'session_index')
+      end
       complete_login(resolver)
     end
   rescue RedmineAuthSaml::AccountResolver::Rejected,
@@ -182,6 +193,7 @@ class RedmineAuthSamlController < AccountController
 
     reset_session
     session[RedmineAuthSaml::Sudo::PENDING] = user.id
+    session[RedmineAuthSaml::Logout::PENDING] = @logout_data if @logout_data
     user.remote_ip = request.remote_ip
     user.update_last_login_on!
     if user.twofa_active?

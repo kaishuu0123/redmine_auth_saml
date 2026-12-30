@@ -25,8 +25,12 @@ module RedmineAuthSaml
       def successful_authentication(user)
         # Read before super, which resets the session
         by_idp = session[PENDING] == user.id
+        logout_data = session[Logout::PENDING]
         super
-        session[LOGIN] = user.id if by_idp
+        return unless by_idp
+
+        session[LOGIN] = user.id
+        session[Logout::SESSION] = logout_data if logout_data
       end
     end
 

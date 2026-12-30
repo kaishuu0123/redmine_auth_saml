@@ -100,6 +100,25 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=redmine-auth-sam
 Paste the contents of `sp.crt` and `sp.key` into "SP signing certificate" and "SP signing private key".
 The private key is stored unencrypted in the database.
 
+## Logout (single logout)
+
+Normally, logging out of Redmine leaves you logged in at the IdP, so pressing the button again logs you in without a
+password. With "Logout at the IdP" (off by default), users who logged in with SAML are also logged out at the IdP when
+they log out. This affects other services using the same IdP.
+
+- Set "IdP logout URL". When it is empty, only Redmine is logged out.
+- Register the logout URL of this Redmine (`https://<host name and path>/saml/slo`) at the IdP.
+- With a signing key configured, logout requests are signed too.
+- The answer of the IdP is not read; the browser is sent to the Redmine home page (Redmine is logged out by then).
+
+| Example IdPs | Single logout |
+| --- | --- |
+| Keycloak | Supported |
+| Microsoft Entra ID | Supported |
+| Okta | Supported (needs the SP signing certificate) |
+| Google Workspace | Not supported (there is no logout URL to register) |
+
+
 ## Linking accounts
 
 The mapping between SAML identifiers and Redmine users is stored in the database. At login:
@@ -137,7 +156,7 @@ Creation fails if there are required user custom fields, or if the name or email
 
 ## Not supported
 
-- Single logout (the IdP session stays after logging out of Redmine)
+- IdP-initiated single logout (logging out at the IdP does not log out of Redmine)
 - Encrypted assertions
 - IdP-initiated login. Always start from the Redmine login page
 - Importing IdP metadata XML, or several IdPs

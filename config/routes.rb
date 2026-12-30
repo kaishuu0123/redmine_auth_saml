@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 get 'saml/login', :to => 'redmine_auth_saml#login', :as => 'saml_login'
+match 'saml/slo', :to => 'redmine_auth_saml#slo', :via => [:get, :post], :as => 'saml_slo'
 get 'saml/metadata', :to => 'redmine_auth_saml#metadata', :as => 'saml_metadata'
 post 'saml/acs', :to => 'redmine_auth_saml#acs', :as => 'saml_acs'
 get 'saml/complete', :to => 'redmine_auth_saml#complete', :as => 'saml_complete'

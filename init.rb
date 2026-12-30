@@ -27,6 +27,8 @@ Redmine::Plugin.register :redmine_auth_saml do
     'link_by_email' => '0',
     'auto_create' => '1',
     'sudo_skip' => '0',
+    'idp_logout' => '0',
+    'idp_slo_url' => '',
     'allow_sha1' => '0',
     'clock_drift' => '60'
   }, partial: 'settings/redmine_auth_saml'
@@ -39,7 +41,7 @@ Redmine::Plugin.register :redmine_auth_saml do
 end
 
 # Keep assertions, one-time tokens and the signing key out of the logs.
-Rails.application.config.filter_parameters |= [:SAMLResponse, :sp_private_key]
+Rails.application.config.filter_parameters |= [:SAMLResponse, :SAMLRequest, :sp_private_key]
 
 RedmineAuthSaml::Hooks.name # loads the class, which registers the view hooks
 RedmineAuthSaml.apply_patches

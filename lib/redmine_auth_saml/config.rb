@@ -31,10 +31,11 @@ module RedmineAuthSaml
     end
 
     def valid_sso_url?
-      uri = URI.parse(self[:idp_sso_url])
-      uri.is_a?(URI::HTTP) && uri.host.present?
-    rescue URI::InvalidURIError
-      false
+      http_url?(self[:idp_sso_url])
+    end
+
+    def idp_logout?
+      flag?(:idp_logout) && http_url?(self[:idp_slo_url])
     end
 
     # One or more PEM certificates (several are accepted for key rollover).
@@ -83,6 +84,10 @@ module RedmineAuthSaml
       self[:sp_entity_id].presence || metadata_url
     end
 
+    def slo_url
+      "#{base_url}/saml/slo"
+    end
+
     def clock_drift
       self[:clock_drift].to_i.clamp(0, MAX_CLOCK_DRIFT)
     end
@@ -98,13 +103,27 @@ module RedmineAuthSaml
       settings.name_identifier_format = self[:name_id_format].presence
       settings.security[:want_assertions_signed] = true
       settings.security[:strict_audience_validation] = true
+      if idp_logout?
+        settings.idp_slo_service_url = self[:idp_slo_url]
+        settings.single_logout_service_url = slo_url
+      end
       if (pair = signing_key_pair)
         settings.certificate, settings.private_key = pair.map(&:to_pem)
         settings.security[:authn_requests_signed] = true
+        settings.security[:logout_requests_signed] = true
         settings.security[:signature_method] = XMLSecurity::Document::RSA_SHA256
         settings.security[:digest_method] = XMLSecurity::Document::SHA256
       end
       settings
+    end
+
+    private
+
+    def http_url?(value)
+      uri = URI.parse(value)
+      uri.is_a?(URI::HTTP) && uri.host.present?
+    rescue URI::InvalidURIError
+      false
     end
   end
 end

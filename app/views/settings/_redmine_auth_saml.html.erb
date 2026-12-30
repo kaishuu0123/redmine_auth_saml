@@ -9,6 +9,14 @@
   <p class="flash error"><%= l(:error_saml_invalid_signing_key) %></p>
 <% end %>
 
+<% checkbox = lambda do |key, option|
+     content_tag(:p,
+       label_tag("settings_#{key}", l("field_saml_#{key}")) +
+       hidden_field_tag("settings[#{key}]", '0', :id => nil) +
+       content_tag(:label, check_box_tag("settings[#{key}]", '1', config.flag?(key)) + ' ' + l(option), :class => 'inline') +
+       content_tag(:em, l("text_saml_#{key}"), :class => 'info'))
+   end %>
+
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_identity_provider) %></legend>
   <p><label for="settings_enabled"><%= l(:field_saml_enabled) %></label>
@@ -31,6 +39,8 @@
   <p><label><%= l(:field_sp_entity_id) %></label> <code><%= config.sp_entity_id %></code></p>
   <p><label><%= l(:field_acs_url) %></label> <code><%= config.acs_url %></code></p>
   <p><label><%= l(:field_metadata_url) %></label> <%= link_to config.metadata_url, saml_metadata_path %></p>
+  <p><label><%= l(:field_slo_url) %></label> <code><%= config.slo_url %></code>
+    <em class="info"><%= l(:text_saml_slo_url) %></em></p>
 </fieldset>
 
 <fieldset class="box tabular">
@@ -46,14 +56,6 @@
   <% end %>
 </fieldset>
 
-<% checkbox = lambda do |key, option|
-     content_tag(:p,
-       label_tag("settings_#{key}", l("field_saml_#{key}")) +
-       hidden_field_tag("settings[#{key}]", '0', :id => nil) +
-       content_tag(:label, check_box_tag("settings[#{key}]", '1', config.flag?(key)) + ' ' + l(option), :class => 'inline') +
-       content_tag(:em, l("text_saml_#{key}"), :class => 'info'))
-   end %>
-
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_accounts_and_security) %></legend>
   <%= checkbox.call('auto_create', :label_saml_create_on_first_login) %>
@@ -65,6 +67,24 @@
 <fieldset class="box tabular">
   <legend><%= l(:label_saml_sudo) %></legend>
   <%= checkbox.call('sudo_skip', :label_saml_no_sudo) %>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_saml_logout) %></legend>
+  <p><em class="info"><%= l(:text_saml_logout) %></em></p>
+  <table class="list" style="margin-inline-start: 180px; width: auto;">
+    <thead><tr><th><%= l(:label_saml_idp_example) %></th><th><%= l(:label_saml_single_logout) %></th></tr></thead>
+    <tbody>
+      <tr><td>Keycloak</td><td><%= l(:label_saml_supported) %></td></tr>
+      <tr><td>Microsoft Entra ID</td><td><%= l(:label_saml_supported) %></td></tr>
+      <tr><td>Okta</td><td><%= l(:label_saml_supported_with_certificate) %></td></tr>
+      <tr><td>Google Workspace</td><td><%= l(:label_saml_unsupported) %></td></tr>
+    </tbody>
+  </table>
+  <%= checkbox.call('idp_logout', :label_saml_logout_at_idp) %>
+  <p><label for="settings_idp_slo_url"><%= l(:field_idp_slo_url) %></label>
+    <%= text_field_tag 'settings[idp_slo_url]', config[:idp_slo_url], :size => 70 %>
+    <em class="info"><%= l(:text_saml_idp_slo_url) %></em></p>
 </fieldset>
 
 <fieldset class="box tabular">

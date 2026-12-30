@@ -24,7 +24,7 @@ Redmine::Plugin.register :redmine_auth_saml do
     'button_label' => '',
     'allow_self_link' => '0',
     'link_by_email' => '0',
-    'auto_create' => '0',
+    'auto_create' => '1',
     'sudo_skip' => '0',
     'allow_sha1' => '0',
     'clock_drift' => '60'

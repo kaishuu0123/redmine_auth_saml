@@ -40,6 +40,17 @@ bundle exec rails redmine:plugins:migrate NAME=redmine_auth_saml VERSION=0 RAILS
 
 ## Settings
 
+### Defaults
+
+"Create users on first login" is **on**. **Everybody who can authenticate at the IdP can get a
+Redmine account** (an active one, even if self-registration is disabled). To limit who can, restrict the
+assignment at the IdP or turn this setting off.
+
+To connect existing users to the IdP, turn on linking by the user or by email address (both off by
+default). With both off, a login fails if the email address or login at the provider belongs to an existing user; otherwise another, new account is created.
+
+### All settings
+
 Under "Administration > Plugins > Redmine Auth SAML > Configure".
 
 | SP value | For the host name `redmine.example.com` |
@@ -56,7 +67,7 @@ Under "Administration > Plugins > Redmine Auth SAML > Configure".
 | Email / first name / last name attribute | `email` / `firstName` / `lastName` by default |
 | Users may link their account | Off by default. While off, administrator accounts cannot be linked |
 | Link existing accounts by email | Off by default |
-| Create users on first login | Off by default |
+| Create users on first login | On by default |
 | Allow SHA-1 signatures | Off by default |
 
 ## Re-authentication for sensitive actions (sudo mode)

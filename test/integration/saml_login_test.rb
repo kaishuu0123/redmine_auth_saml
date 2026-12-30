@@ -21,6 +21,7 @@ class SamlLoginTest < Redmine::IntegrationTest
       'idp_sso_url' => SamlTestIdp::SSO_URL,
       'idp_certificate' => @idp.certificate.to_pem,
       'allow_self_link' => '1',
+      'auto_create' => '0',
       'attr_mail' => 'email', 'attr_firstname' => 'firstName', 'attr_lastname' => 'lastName'
     }.merge(overrides.stringify_keys)
   end
@@ -422,7 +423,11 @@ class SamlLoginTest < Redmine::IntegrationTest
     {:name_id => 'new-1', :attributes => {'email' => 'new@example.net', 'firstName' => 'New', 'lastName' => 'User'}}
   end
 
-  def test_users_are_not_created_by_default
+  def test_users_are_created_by_default
+    assert_equal '1', Redmine::Plugin.find(:redmine_auth_saml).settings[:default]['auto_create']
+  end
+
+  def test_users_are_not_created_when_creation_is_off
     assert_no_difference 'User.count' do
       saml_login(new_user_attributes)
     end

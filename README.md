@@ -76,6 +76,9 @@ Redmine asks for the password again before actions such as showing the API key o
 (`sudo_mode`, on by default). Users whose account was created through SAML do not know their password,
 so users who logged in with SAML are handled in one of two ways.
 
+Unlike a password login, logging in through SAML does not count as a confirmation, because a user with a session at
+the IdP gets in without entering anything. Sensitive actions ask for "authenticate again" once.
+
 - **Authenticate again at the IdP (default)**: a button above the password field sends the user to the IdP
   with `ForceAuthn`, and the `AuthnInstant` of the signed assertion is checked. An IdP that ignores the
   request makes the re-authentication fail.
@@ -120,6 +123,9 @@ they log out. This affects other services using the same IdP.
 
 
 ## Linking accounts
+
+The email address sent by the IdP is trusted. If users can set somebody else's address at the IdP without
+verification, turn automatic user creation off, or set self-registration to manual activation.
 
 The mapping between SAML identifiers and Redmine users is stored in the database. At login:
 

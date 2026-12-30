@@ -46,6 +46,8 @@ module RedmineAuthSaml
       return unless @config.flag?(:link_by_email) && mail.present?
 
       addresses = EmailAddress.where(:is_default => true).where('LOWER(address) = ?', mail.downcase).to_a
+      # Some collations ignore accents, so compare again
+      addresses.select! {|a| a.address.downcase == mail.downcase}
       return unless addresses.size == 1
 
       user = User.find_by_id(addresses.first.user_id)

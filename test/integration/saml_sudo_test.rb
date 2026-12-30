@@ -17,6 +17,41 @@ class SamlSudoTest < Redmine::IntegrationTest
     Setting.clear_cache
   end
 
+  def test_login_at_the_idp_does_not_turn_sudo_mode_on
+    saml_login
+    assert_nil session[:sudo_timestamp]
+    get '/my/api_key'
+    assert_select '#redmine-auth-saml-sudo'
+  end
+
+  def test_password_login_turns_sudo_mode_on
+    log_user('jsmith', 'jsmith')
+    get '/my/api_key'
+    assert_select '#sudo-form', 0
+  end
+
+  def test_deflated_responses_are_not_accepted
+    get '/saml/login'
+    xml = Base64.decode64(@idp.response(request_id: authn_request.first))
+    deflated = Zlib::Deflate.new(nil, -Zlib::MAX_WBITS).deflate(xml, Zlib::FINISH)
+    post '/saml/acs', :params => {:SAMLResponse => Base64.strict_encode64(deflated)}
+    follow_redirect!
+    assert_nil session[:user_id]
+  end
+
+  def test_responses_are_validated_without_the_private_key
+    key = OpenSSL::PKey::RSA.new(2048)
+    certificate = OpenSSL::X509::Certificate.new
+    certificate.public_key = key.public_key
+    certificate.not_before = 1.day.ago
+    certificate.not_after = 1.day.from_now
+    certificate.sign(key, OpenSSL::Digest.new('SHA256'))
+    configure('sp_certificate' => certificate.to_pem, 'sp_private_key' => key.to_pem)
+    config = RedmineAuthSaml::Config.current
+    assert config.saml_settings.private_key
+    assert_nil RedmineAuthSaml::ResponseValidator.new(config).send(:validation_settings).private_key
+  end
+
   def test_sudo_form_offers_the_idp_and_keeps_the_password
     saml_login
     expire_sudo_mode!
@@ -80,7 +115,6 @@ class SamlSudoTest < Redmine::IntegrationTest
     saml_login
     post '/account/twofa', :params => {:twofa_code => '123456'}
     assert_equal @user.id, session[:user_id]
-    expire_sudo_mode!
     get '/my/api_key'
     assert_select '#redmine-auth-saml-sudo'
   end

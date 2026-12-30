@@ -65,7 +65,7 @@ class RedmineAuthSamlController < AccountController
 
     redirect_to saml_complete_path(:ticket => token), :status => :see_other
   rescue RedmineAuthSaml::ResponseValidator::Invalid => e
-    logger.warn "SAML response rejected from #{request.remote_ip}: #{e.message.truncate(500)}"
+    logger.warn "SAML response rejected from #{request.remote_ip}: #{e.message.truncate(500).inspect}"
     redirect_to saml_complete_path, :status => :see_other
   end
 
@@ -243,7 +243,7 @@ class RedmineAuthSamlController < AccountController
   end
 
   def saml_failure(reason=nil, message=:error_saml_failed)
-    logger.warn "SAML login failed from #{request.remote_ip}: #{reason}" if reason
+    logger.warn "SAML login failed from #{request.remote_ip}: #{reason.to_s.truncate(500).inspect}" if reason
     flash[:error] = l(message)
     if [:error_saml_no_account, :error_saml_account_exists].include?(message) && saml_config.flag?(:allow_self_link)
       flash[:error] = "#{flash[:error]} #{l(:text_saml_link_hint)}"

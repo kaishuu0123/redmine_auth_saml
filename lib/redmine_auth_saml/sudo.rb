@@ -22,6 +22,15 @@ module RedmineAuthSaml
         super
       end
 
+      # Redmine turns sudo mode on at login, as the password was just entered.
+      # The IdP may let a user in without asking anything, so do not.
+      def handle_active_user(user)
+        # Read before super, which resets the session
+        by_idp = session[PENDING] == user.id
+        super
+        session.delete(:sudo_timestamp) if by_idp
+      end
+
       def successful_authentication(user)
         # Read before super, which resets the session
         by_idp = session[PENDING] == user.id

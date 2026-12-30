@@ -19,14 +19,15 @@ module RedmineAuthSaml
     def validate(raw_response)
       raise Invalid, 'empty response' if raw_response.blank?
 
-      settings = @config.saml_settings
+      xml = decode(raw_response)
+      settings = validation_settings
       # InResponseTo is read before validation only to find the pending request.
-      request_id = OneLogin::RubySaml::Response.new(raw_response, :settings => settings).in_response_to
+      request_id = OneLogin::RubySaml::Response.new(xml, :settings => settings).in_response_to
       request = RedmineAuthSamlRequest.pending.find_by(:request_id => request_id.to_s) if request_id.present?
       raise Invalid, 'no pending request matches InResponseTo' unless request
 
       response = OneLogin::RubySaml::Response.new(
-        raw_response,
+        xml,
         :settings => settings,
         :matches_request_id => request.request_id,
         :allowed_clock_drift => @config.clock_drift
@@ -49,6 +50,28 @@ module RedmineAuthSaml
     end
 
     private
+
+    # The POST binding is base64 and never deflated, but ruby-saml inflates what
+    # it is given before looking at its size. Decode here and hand it XML, which
+    # it takes as is.
+    def decode(raw_response)
+      limit = OneLogin::RubySaml::Settings.new.message_max_bytesize
+      raise Invalid, 'response is too large' if raw_response.bytesize > limit * 2
+
+      xml = Base64.decode64(raw_response).delete_prefix("\xEF\xBB\xBF".b).lstrip
+      raise Invalid, 'response is not XML' unless xml.start_with?('<') && !xml.include?("\0")
+      raise Invalid, 'response is too large' if xml.bytesize > limit
+
+      xml
+    end
+
+    # Encrypted assertions are not supported. Without the private key, which is
+    # only for signing requests, ruby-saml rejects them without decrypting.
+    def validation_settings
+      settings = @config.saml_settings
+      settings.certificate = settings.private_key = nil
+      settings
+    end
 
     # When the user authenticated at the IdP, from the signed assertion
     def authn_instant(response)

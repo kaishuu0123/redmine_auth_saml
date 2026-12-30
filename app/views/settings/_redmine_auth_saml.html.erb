@@ -10,20 +10,6 @@
 <% end %>
 
 <fieldset class="box tabular">
-  <legend><%= l(:label_saml_service_provider) %></legend>
-  <p><label><%= l(:field_sp_entity_id) %></label>
-    <%= text_field_tag 'settings[sp_entity_id]', config[:sp_entity_id], :size => 70, :placeholder => config.metadata_url %></p>
-  <p><label><%= l(:field_acs_url) %></label> <code><%= config.acs_url %></code></p>
-  <p><label><%= l(:field_metadata_url) %></label> <%= link_to config.metadata_url, saml_metadata_path %>
-    <em class="info"><%= l(:text_saml_urls) %></em></p>
-  <p><label for="settings_sp_certificate"><%= l(:field_sp_certificate) %></label>
-    <%= text_area_tag 'settings[sp_certificate]', config[:sp_certificate], :rows => 5, :cols => 70 %></p>
-  <p><label for="settings_sp_private_key"><%= l(:field_sp_private_key) %></label>
-    <%= text_area_tag 'settings[sp_private_key]', config[:sp_private_key], :rows => 5, :cols => 70 %>
-    <em class="info"><%= l(:text_saml_signing) %></em></p>
-</fieldset>
-
-<fieldset class="box tabular">
   <legend><%= l(:label_saml_identity_provider) %></legend>
   <p><label for="settings_enabled"><%= l(:field_saml_enabled) %></label>
     <%= hidden_field_tag 'settings[enabled]', '0', :id => nil %>
@@ -35,14 +21,16 @@
   <p><label for="settings_idp_certificate"><%= l(:field_idp_certificate) %></label>
     <%= text_area_tag 'settings[idp_certificate]', config[:idp_certificate], :rows => 10, :cols => 70 %>
     <em class="info"><%= l(:text_saml_certificate) %></em></p>
-  <p><label for="settings_name_id_format"><%= l(:field_name_id_format) %></label>
-    <%= select_tag 'settings[name_id_format]',
-          options_for_select([[l(:label_saml_idp_default), ''],
-                              ['persistent', 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'],
-                              ['emailAddress', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress']],
-                             config[:name_id_format]) %></p>
   <p><label for="settings_button_label"><%= l(:field_button_label) %></label>
     <%= text_field_tag 'settings[button_label]', config[:button_label], :size => 40, :placeholder => l(:button_saml_login) %></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_saml_service_provider) %></legend>
+  <p><em class="info"><%= l(:text_saml_urls) %></em></p>
+  <p><label><%= l(:field_sp_entity_id) %></label> <code><%= config.sp_entity_id %></code></p>
+  <p><label><%= l(:field_acs_url) %></label> <code><%= config.acs_url %></code></p>
+  <p><label><%= l(:field_metadata_url) %></label> <%= link_to config.metadata_url, saml_metadata_path %></p>
 </fieldset>
 
 <fieldset class="box tabular">
@@ -80,7 +68,25 @@
 </fieldset>
 
 <fieldset class="box tabular">
+  <legend><%= l(:label_saml_signing) %></legend>
+  <p><em class="info"><%= l(:text_saml_signing) %></em></p>
+  <p><label for="settings_sp_certificate"><%= l(:field_sp_certificate) %></label>
+    <%= text_area_tag 'settings[sp_certificate]', config[:sp_certificate], :rows => 5, :cols => 70 %></p>
+  <p><label for="settings_sp_private_key"><%= l(:field_sp_private_key) %></label>
+    <%= text_area_tag 'settings[sp_private_key]', config[:sp_private_key], :rows => 5, :cols => 70 %></p>
+</fieldset>
+
+<fieldset class="box tabular">
   <legend><%= l(:label_saml_advanced) %></legend>
+  <p><label for="settings_sp_entity_id"><%= l(:field_sp_entity_id) %></label>
+    <%= text_field_tag 'settings[sp_entity_id]', config[:sp_entity_id], :size => 70, :placeholder => config.metadata_url %>
+    <em class="info"><%= l(:text_saml_sp_entity_id) %></em></p>
+  <p><label for="settings_name_id_format"><%= l(:field_name_id_format) %></label>
+    <%= select_tag 'settings[name_id_format]',
+          options_for_select([[l(:label_saml_idp_default), ''],
+                              ['persistent', 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent'],
+                              ['emailAddress', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress']],
+                             config[:name_id_format]) %></p>
   <%= checkbox.call('allow_sha1', :label_saml_allow) %>
   <p><label for="settings_clock_drift"><%= l(:field_clock_drift) %></label>
     <%= number_field_tag 'settings[clock_drift]', config.clock_drift, :min => 0, :max => RedmineAuthSaml::Config::MAX_CLOCK_DRIFT %></p>
